@@ -13,9 +13,105 @@ formulation, not author-supplied software.
 The laminated sample is approximated as one homogeneous, isotropic material:
 **air (1.00) → glass (1.52) → air (1.00)**. We reconstruct its two outer interfaces.
 Individual glass/polymer layers, dispersion, scattering, and absorption are not
-modeled. All lengths are **millimetres**; all directions are unit vectors.
+modeled. Calculations and saved arrays use **millimetres**; spatial plot axes use
+**centimetres**, and error plots use **micrometres**. Directions are unit vectors.
+
+## Start with the notebook
+
+Open `geometria_optica.ipynb`, choose the project Python environment, and click
+**Run All**. It shows the equations, initial geometry, initial/final loss, reconstructed
+meshes, physical height errors, four PDE residual maps, noisy and planar demos,
+grid refinement, and automated tests. The last cell runs the full test suite.
+
+The implementation uses functions and plain dictionaries. Numerical functions
+do not change their arguments or write files. Arrays/dictionaries are mutable
+Python values, so treat shared inputs as read-only. Random noise uses a local,
+fixed seed. Plot construction returns a new figure; file export is explicit.
+
+| Function | What it returns |
+|---|---|
+| `make_ray_data(...)` | Validated measurement dictionary |
+| `simulate(front, back)` | Measurements, height anchors, separate known truth |
+| `prepare_system(data)` | Derivative matrices and measured-field derivatives |
+| `surface_points(system, f, g)` | Physical front/back points and internal rays |
+| `snell_slopes(...)` | Physical surface slopes from Snell's law |
+| `paper_rhs(system, f, g)` | Four target derivatives from the paper |
+| `pde_residuals(system, f, g)` | Four derivative-minus-target arrays |
+| `pde_energy(system, f, g)` | Scalar squared-residual loss |
+| `reconstruct(data, anchors, ...)` | Recovered fields, meshes, diagnostics |
+| `inspect_reconstruction(data, result, front, back)` | Grid-shaped internal rays, residual maps, height errors |
+| `compute_demo(...)` in `demo.py` | Full named demo results without file writes |
+| `run_demo(...)` in `demo.py` | Same results plus exported files |
+
+In the notebook, `results['main']`, `results['noisy']`, and `results['planes']`
+contain the experiments. For example:
+
+```python
+results['main']['reconstruction']['p1']        # front physical mesh, (ny,nx,3)
+results['main']['metrics']                     # scalar errors and solver checks
+results['noisy']['inspection']['residual_maps']['fx']
+results['noisy']['inspection']['height_errors_mm']['front']
+results['grid_convergence']
+results['tests_passed']
+```
+
+The former class API has been replaced: use `make_ray_data(...)` instead of
+`RayData(...)`, `make_anchors(...)` instead of `Anchors(...)`, and
+`make_surface(...)` instead of `QuadraticSurface(...)`. Use `result['p1']`
+instead of `result.p1`, `save_ray_data(data,path)` instead of `data.save(path)`,
+and `load_ray_data(path)` instead of `RayData.load(path)`. `run_demo` now returns
+a dictionary with descriptive keys instead of a six-item tuple. Equations,
+noise seeds, constraints, CLI options, export filenames and NPZ schemas remain
+the same. Saved pre-refactor outputs verify numerical equivalence in all three demos.
 
 ## Open the demonstration
+
+Notebook Block 19 exports every distinct example plot, height map and residual
+figure as a **3200 × 2000 pixel PNG** in `output/png`. Download links appear in
+the notebook. Run All regenerates them; exporting requires Kaleido and an available
+Chrome/Chromium installation. The interactive HTML camera button also supports
+high-resolution PNG export.
+Rendering the complete collection of 3D PNGs can take several minutes. The files
+are also packaged as `output/imagenes_alta_calidad.zip` for a single download.
+
+All demonstration apertures now cover **3 × 3 cm** (input coordinates ±1.5 cm).
+The solver and NPZ arrays retain millimetres; plot positions and g−f use centimetres,
+and height error plots use micrometres. Plot titles, axes and legends are Spanish.
+Each run exports three independent HTML figures: `*_geometry.html`,
+`*_front_error.html`, and `*_back_error.html`. Their camera toolbar button exports
+a high-resolution PNG. `run['figures']` exposes each figure for custom export.
+Error plots show error itself on Z with a display aspect ratio; geometry uses
+equal physical axis scaling. The older `*_reconstruction.html` now contains geometry only.
+
+Notebook Block 18 adds four 41-by-41 examples: `spheres` (concentric 60/54 mm radii),
+`paraboloids`, `tilted_slab` (parallel tilted planes), and `freeform` (two different
+oscillatory profiles). Spherical and parabolic examples have **6 mm constant normal
+thickness**. The parabolic back surface is the exact normal offset Q=P+6N of the
+front paraboloid and is generally not another paraboloid. Tilted planes retain
+their 6 mm vertical separation. Equations are provided in the notebook. Each example exports an
+interactive reconstruction and g-f height map. Run one with
+`python demo.py --case spheres --grid 41`, or use `results['spheres']` after Run All.
+
+Notebook Block 16 compares Gaussian measurement errors on a horizontal parallel
+slab (`Z=10` and `Z=16 mm`), with clean, position-only, direction-only, combined,
+and five-times-combined noise. Defaults are 2 µm per measured spot component and
+20 µrad-scale per outgoing direction component before normalization (seed 7).
+The incoming source and both height anchors are exact. The inverse solver is not
+constrained to planar surfaces: the maps show false geometry induced by noise.
+See `output/parallel_noise_comparison.html` and `output/parallel_noise_summary.json`.
+All results are also in `results['parallel_noise']` after Run All. The normal-incidence
+slab's location and thickness are supplied through the anchors, so this is a
+sensitivity demonstration rather than independent identification of thickness.
+
+The outgoing ray segments extend to the downstream measurement plane (`z=35 mm`).
+Notebook Blocks 14–15 compare two tilted planes with an `eccentric` example:
+stronger unequal quadratic curvatures with rotated axes (not conic eccentricity).
+Run it separately with `python demo.py --case eccentric`.
+The last block displays `g-f` as both a 2D heatmap and a rotatable 3D surface for
+the main, planar and eccentric samples. Arrays are in `height_maps`; figures are
+in `height_map_figures`, with offline exports in `output/*_height_map.html`.
+These are height separations indexed by incoming rays, not common-XY or normal
+material thicknesses.
 
 Open `output/curved_reconstruction.html` in a browser. Drag to rotate freely,
 scroll to zoom, and use the toolbar to pan or reset. The HTML includes Plotly and
@@ -53,7 +149,7 @@ For each matched ray, the two-surface method uses:
 | `exit_xy` | Matched exit position `(xi,eta)` on `z=h2` | `(ny,nx,2)` |
 | `w_out` | Outgoing direction `(a,b,c)` | `(ny,nx,3)` |
 | `h1`, `h2` | Calibrated measurement plane heights | scalars |
-| `Anchors` | Known front and back heights on one chosen matched ray | row, col, f, g |
+| `make_anchors` | Known front and back heights on one chosen matched ray | row, col, f, g |
 
 One image on one downstream screen generally does **not** provide the exit
 direction as well as position. A practical way to obtain that direction is to
@@ -69,7 +165,8 @@ If you have thickness at a common XY location instead, converting that measureme
 to this anchor format requires an additional constraint implementation.
 
 The experiment also supplies conservative disjoint height brackets: the demo uses
-front in `(5,13)` and back in `(13.5,23)` mm. These keep optimization within a
+front in `(5,14.5)` and back in `(15,25)` mm for most demos; the tilted slab uses
+`(5,13)` and `(13.1,25)` mm. These keep optimization within a
 forward, separated-sheet geometry. No true curvature, normal, or internal ray is
 passed to `reconstruct()`.
 
@@ -146,7 +243,7 @@ residuals. Initialization is two constant fields at the supplied anchor heights.
 
 `scipy.optimize.least_squares` minimizes the stacked, area-weighted residuals.
 A sparse Jacobian pattern captures local derivative stencils and coupling between
-the two surfaces. Anchors are removed from the unknown vector, so they hold
+the two surfaces. make_anchors are removed from the unknown vector, so they hold
 exactly. There is no fitted polynomial restriction or extra smoothing penalty.
 The optimizer's `cost` is `E/2`; exported `energy` is `E`.
 
@@ -166,9 +263,12 @@ front: Z = 10 + 0.015 X - 0.010 Y + 0.002 X² + 0.0015 Y²
 back:  Z = 16 - 0.010 X + 0.018 Y + 0.001 X² + 0.002 Y²
 ```
 
-The input grid covers `[-10,10] × [-10,10]` mm at `h1=0`; the exit plane is
+The demo input grid covers `[-15,15] × [-15,15]` mm at `h1=0`; the exit plane is
 `h2=35` mm. Incoming direction is proportional to
-`(0.08+0.002*x, -0.04+0.001*y, 1)`: an oblique, weakly divergent beam.
+`(0, 0, 1)` for every ray: a collimated beam parallel to +Z. All demo runners use
+this source; noise affects only outgoing measurements. Historical regression
+fixtures explicitly supply their original incident directions to test the earlier
+numerical behavior independently of this new default.
 `intersect_quadratic()` uses analytic intersections and `refract()` uses vector
 Snell refraction to generate external measurements. The inverse method receives
 only those measurements, anchors, indices, and broad brackets. It does not use
@@ -177,7 +277,7 @@ the quadratic coefficients. The planar example uses two differently tilted plane
 The noise example adds independent Gaussian exit-spot noise with standard deviation
 0.002 mm in each coordinate, plus direction-vector component noise of 0.00002
 before renormalization. The seed is 7. That angular noise parameter is not exactly
-the resulting total angular RMS. Anchors remain exact in this example.
+the resulting total angular RMS. make_anchors remain exact in this example.
 
 ## Block 6 — Validation and interpretation
 
@@ -189,10 +289,9 @@ convergence, active bounds, minimum ray z-separation, and XY Jacobians to detect
 local mesh folds. A positive local Jacobian is not a general proof of global
 injectivity or nonintersection for arbitrary optics.
 
-The default curved demo recovers heights with approximately **6.58 nm front RMS**
-and **3.56 nm back RMS**. These small values describe noiseless simulated data and
-discretization error. The supplied noise example gives errors of approximately
-**2.63 µm** and **2.40 µm**, with exact anchors. See the generated JSON files for
+The clean-demo errors describe noiseless simulated data and discretization error.
+Noise experiments keep the anchors exact. Values depend on aperture, sampling,
+and noise parameters; see the regenerated JSON files and notebook tables for
 the actual results of each run. Refining the grid reduces clean-data errors, while
 real data can have a different optimum sampling/smoothing tradeoff.
 
@@ -207,16 +306,16 @@ prove uniqueness for every possible optical configuration.
 ## Block 7 — Using real ray data
 
 ```python
-from reconstruction import RayData, Anchors, reconstruct
+from reconstruction import make_ray_data, make_anchors, reconstruct, save_ray_data
 
 # Fill x, y, w_in, exit_xy, w_out with calibrated measurements.
-data = RayData(x=x, y=y, w_in=w_in, exit_xy=exit_xy, w_out=w_out,
+data = make_ray_data(x=x, y=y, w_in=w_in, exit_xy=exit_xy, w_out=w_out,
                h1=0.0, h2=35.0, n1=1.0, n2=1.52, n3=1.0)
 # f_ref and g_ref are independently known heights on this matched ray.
-anchors = Anchors(row=reference_row, col=reference_col, f=f_ref, g=g_ref)
+anchors = make_anchors(row=reference_row, col=reference_col, f=f_ref, g=g_ref)
 result = reconstruct(data, anchors, f_bounds=(5,13), g_bounds=(13.5,23))
-front_xyz, back_xyz = result.p1, result.p2  # physical surface meshes
-data.save('my_measurements.npz')
+front_xyz, back_xyz = result['p1'], result['p2']  # physical surface meshes
+save_ray_data(data, 'my_measurements.npz')
 ```
 
 Choose planes and bounds appropriate to your apparatus. This implementation assumes
@@ -243,3 +342,8 @@ the local optimizer is not a global solution method.
 
 Reading the original PDF used `pypdf` and `pymupdf`; neither is required to run the
 reconstruction. No browser service or external account is needed.
+
+The freeform demo uses lateral coordinates u=X/1.5 and v=Y/1.5 in its oscillatory
+formula to keep the ray map unfolded over the enlarged aperture. The low-level
+`simulate` function retains its 20 mm default aperture for historical tests;
+all demo runners and notebook experiments explicitly use the new 30 mm aperture.

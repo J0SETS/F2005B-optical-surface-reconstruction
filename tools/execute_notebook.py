@@ -27,7 +27,7 @@ def main():
     os.environ['IPYTHONDIR'] = str(root/'tmp'/'ipython')
     path = root/'geometria_optica.ipynb'
     notebook = nbformat.read(path, as_version=4)
-    client = NotebookClient(notebook, timeout=180, kernel_name='optical-demo',
+    client = NotebookClient(notebook, timeout=900, kernel_name='optical-demo',
                             resources={'metadata': {'path': str(root)}})
     client.execute()
     nbformat.write(notebook, path)
