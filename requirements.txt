@@ -8,3 +8,4 @@ nbformat
 kaleido>=1.0
 scipy>=1.15
 nbclient>=0.10
+cadquery==2.8.0
