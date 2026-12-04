@@ -1,0 +1,25 @@
+{
+  "synthetic": true,
+  "units": "mm",
+  "front": {
+    "z0": 300.0,
+    "sx": 0.0,
+    "sy": 0.0,
+    "qxx": 0.0,
+    "qxy": 0.0,
+    "qyy": 0.00035
+  },
+  "back": {
+    "kind": "normal_offset",
+    "base": {
+      "z0": 300.0,
+      "sx": 0.0,
+      "sy": 0.0,
+      "qxx": 0.0,
+      "qxy": 0.0,
+      "qyy": 0.00035
+    },
+    "distance": 6.38
+  },
+  "note": "Validation only; never provided to the inverse solver."
+}

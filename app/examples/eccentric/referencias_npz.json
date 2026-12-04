@@ -1,0 +1,37 @@
+{
+  "anchors": {
+    "row": 10,
+    "col": 10,
+    "f": 300.0,
+    "g": 306.38
+  },
+  "f_bounds_mm": [
+    100.0,
+    550.0
+  ],
+  "g_bounds_mm": [
+    100.0,
+    565.0
+  ],
+  "example_case": "eccentric",
+  "profile": "windshield",
+  "aperture_mm": [
+    1500.0,
+    1000.0
+  ],
+  "nominal_normal_thickness_mm": 6.38,
+  "schema": "reconstruction-settings-v1",
+  "units": "mm",
+  "optical_model": "two-interface effective homogeneous medium",
+  "ray_count": 441,
+  "grid_shape": [
+    21,
+    21
+  ],
+  "h1_mm": 0.0,
+  "h2_mm": 1000.0,
+  "second_screen_z_mm": 1500.0,
+  "n1": 1.0,
+  "n2": 1.52,
+  "n3": 1.0
+}

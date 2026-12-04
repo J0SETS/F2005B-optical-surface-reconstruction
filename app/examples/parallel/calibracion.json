@@ -1,0 +1,41 @@
+{
+  "schema": "ray-displacements-v1",
+  "units": "mm",
+  "synthetic": true,
+  "h1_mm": 0.0,
+  "screen1_z_mm": 1000.0,
+  "screen2_z_mm": 1500.0,
+  "n1": 1.0,
+  "n2": 1.52,
+  "n3": 1.0,
+  "incident_direction": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "anchors": {
+    "ray_id": "R010_C010",
+    "f_mm": 300.0,
+    "g_mm": 306.38
+  },
+  "f_bounds_mm": [
+    100.0,
+    550.0
+  ],
+  "g_bounds_mm": [
+    100.0,
+    565.0
+  ],
+  "aperture_mm": [
+    1500.0,
+    1000.0
+  ],
+  "nominal_normal_thickness_mm": 6.38,
+  "example_case": "parallel",
+  "noise": {
+    "spot_sigma_mm": 0.0,
+    "seed": 42
+  },
+  "displacement_convention": "object spot minus no-object baseline",
+  "note": "Synthetic windshield-scale patch, not a production windshield specification or real measurements. References are independent known simulation heights."
+}

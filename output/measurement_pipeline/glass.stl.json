@@ -1,0 +1,33 @@
+{
+  "vertices": 882,
+  "triangles": 1760,
+  "edges": 2640,
+  "watertight": true,
+  "consistent_winding": true,
+  "euler_characteristic": 2,
+  "volume_mm3": 5334.337403320248,
+  "area_mm2": 2498.201899361301,
+  "bounding_box_mm": [
+    [
+      -15.0,
+      -15.0,
+      9.950826644897461
+    ],
+    [
+      15.0,
+      15.0,
+      17.093931198120117
+    ]
+  ],
+  "units": "mm",
+  "format": "binary STL (unitless; import as millimetres)",
+  "source": "output\\measurement_pipeline\\rays_reconstruction.npz",
+  "stl": "output\\measurement_pipeline\\glass.stl",
+  "grid_shape": [
+    21,
+    21
+  ],
+  "boundary": "inferred straight closure between matched measured perimeters",
+  "scope": "measured aperture only; no edge measurement or extrapolation",
+  "self_intersection_certified": false
+}

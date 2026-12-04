@@ -1,0 +1,30 @@
+{
+  "schema": "reconstruction-settings-v1",
+  "units": "mm",
+  "optical_model": "two-interface effective homogeneous medium",
+  "ray_count": 441,
+  "grid_shape": [
+    21,
+    21
+  ],
+  "h1_mm": 0.0,
+  "h2_mm": 35.0,
+  "second_screen_z_mm": 60.0,
+  "n1": 1.0,
+  "n2": 1.52,
+  "n3": 1.0,
+  "anchors": {
+    "row": 10,
+    "col": 10,
+    "f": 10.0,
+    "g": 16.00067921125117
+  },
+  "f_bounds_mm": [
+    5.0,
+    14.5
+  ],
+  "g_bounds_mm": [
+    15.0,
+    25.0
+  ]
+}

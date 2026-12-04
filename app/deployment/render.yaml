@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: reconstruccion-vidrio
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: PORT
+        value: "7860"
+      - key: APP_PASSWORD
+        sync: false

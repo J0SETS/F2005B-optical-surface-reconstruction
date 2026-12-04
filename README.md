@@ -1,5 +1,52 @@
 # Reconstructing two interfaces of glass from ray data
 
+## Experimental displacements and STL export
+
+Two scripts connect calibrated measurements to the existing two-interface solver
+and its recovered geometry to a closed STL mesh:
+
+```powershell
+.venv/Scripts/python.exe measurements_to_rays.py examples/displacements/measurements.csv --calibration examples/displacements/calibration.json --output output/measurement_pipeline/rays.npz --reconstruct
+.venv/Scripts/python.exe reconstruction_to_stl.py output/measurement_pipeline/rays_reconstruction.npz --output output/measurement_pipeline/glass.stl
+```
+
+The supplied CSV is **synthetic**, with Gaussian spot noise, and uses two calibrated
+downstream screens to recover exit directions. Import the STL as millimetres.
+Its side walls close the measured aperture; they are not measured part edges.
+See [the measurement format, equations, calibration, function inputs/outputs and
+export limitations](examples/displacements/README.md). These scripts use the
+effective homogeneous index 1.52 workflow; they do not reconstruct internal layers.
+
+## New: laminated glass reconstruction
+
+`laminated_glass_reconstruction.ipynb` is a separate, self-contained functional
+walkthrough for **four refracting interfaces** (air/glass/polymer/glass/air).
+It fits five quadratic base-shape coefficients by minimizing weighted predicted
+versus measured exit-position/direction residuals. Known normal layer thicknesses
+are 3/0.76/3 mm; known indices are 1/1.52/1.48/1.52/1. The polymer value is an
+illustrative input, not a specification for a particular product. One calibrated
+base height fixes axial placement. The demo compares ideal and Gaussian-noisy
+observations over a 3×3 cm aperture with +Z incident rays.
+
+Every block explains its equations and contains the commented functions it uses.
+The notebook includes analytic tilted-plane transmission checks, normal-thickness
+and Snell checks, a local sensitivity analysis, denser-grid geometry validation,
+and a measurement-only reload/reconstruction example. All four interfaces are
+generated as normal offsets of one fitted base shape; they are not fitted
+independently. This is a constrained forward-ray optimization inspired by the
+original cost-function approach, not the paper's two-interface PDE system.
+It models transmission only and assumes exact indices/thicknesses/reference height.
+
+Run All in the new notebook. Its optional final PNG export may take a few minutes.
+Results, interactive HTML and eight high-resolution PNG figures are written under
+`output/laminated_glass/`. The original notebook remains a separate two-interface
+workflow. To regenerate and execute the new notebook from PowerShell:
+
+```powershell
+.venv/Scripts/python.exe tools/build_laminated_notebook.py
+.venv/Scripts/python.exe tools/execute_notebook.py --notebook laminated_glass_reconstruction.ipynb
+```
+
 This project implements Rubinstein & Wolansky, *Reconstruction of Optical Surfaces
 from Ray Data*, Optical Review **8**, 281–283 (2001),
 [DOI: 10.1007/s10043-001-0281-4](https://doi.org/10.1007/s10043-001-0281-4).

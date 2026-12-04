@@ -1,0 +1,19 @@
+{
+  "synthetic": true,
+  "units": "mm",
+  "front": {
+    "kind": "sphere",
+    "z0": 300.0,
+    "radius": 2200.0
+  },
+  "back": {
+    "kind": "normal_offset",
+    "base": {
+      "kind": "sphere",
+      "z0": 300.0,
+      "radius": 2200.0
+    },
+    "distance": 6.38
+  },
+  "note": "Validation only; never provided to the inverse solver."
+}

@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "units": "mm",
+  "front": {
+    "z0": 10,
+    "sx": 0.015,
+    "sy": -0.01,
+    "qxx": 0.002,
+    "qxy": 0,
+    "qyy": 0.0015
+  },
+  "back": {
+    "z0": 16,
+    "sx": -0.01,
+    "sy": 0.018,
+    "qxx": 0.001,
+    "qxy": 0,
+    "qyy": 0.002
+  },
+  "note": "Validation only. Do not pass these shape coefficients to reconstruction."
+}

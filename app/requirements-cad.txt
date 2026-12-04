@@ -1,0 +1,2 @@
+# Optional locally; included in the deployment image.
+cadquery==2.8.0

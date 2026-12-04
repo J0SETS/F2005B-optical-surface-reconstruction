@@ -1,0 +1,36 @@
+{
+  "schema": "ray-displacements-v1",
+  "units": "mm",
+  "synthetic": true,
+  "h1_mm": 0.0,
+  "screen1_z_mm": 35.0,
+  "screen2_z_mm": 60.0,
+  "incident_direction": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "n1": 1.0,
+  "n2": 1.52,
+  "n3": 1.0,
+  "anchors": {
+    "ray_id": "R010_C010",
+    "f_mm": 10.0,
+    "g_mm": 16.00067921125117
+  },
+  "f_bounds_mm": [
+    5.0,
+    14.5
+  ],
+  "g_bounds_mm": [
+    15.0,
+    25.0
+  ],
+  "displacement_convention": "object spot minus no-object spot, in the common Cartesian frame",
+  "noise": {
+    "spot_sigma_mm": 0.002,
+    "seed": 42,
+    "description": "Independent Gaussian XY spot errors on each screen; exact baseline and source calibration"
+  },
+  "reference_note": "Simulated independent reference heights. In an experiment, measure these mechanically or optically."
+}

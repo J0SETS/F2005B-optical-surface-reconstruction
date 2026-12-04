@@ -1,0 +1,17 @@
+{
+  "synthetic": true,
+  "units": "mm",
+  "front": {
+    "kind": "windshield_freeform",
+    "z0": 300.0
+  },
+  "back": {
+    "kind": "normal_offset",
+    "base": {
+      "kind": "windshield_freeform",
+      "z0": 300.0
+    },
+    "distance": 6.38
+  },
+  "note": "Validation only; never provided to the inverse solver."
+}
