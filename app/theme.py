@@ -51,7 +51,7 @@ def apply_theme(st):
         h1 { font-size: 1.8rem !important; } }
     </style>
     <div class="optical-header"><span class="optical-mark"></span><div>
-      <div class="optical-kicker">Laboratorio óptico · Vidrio automotriz</div>
-      <div class="optical-sub">Geometría · Reconstrucción · Validación</div>
+      <div class="optical-kicker">Optical laboratory · Automotive glass</div>
+      <div class="optical-sub">Geometry · Reconstruction · Validation</div>
     </div></div>
     ''')

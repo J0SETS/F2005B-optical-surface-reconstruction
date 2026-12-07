@@ -1,56 +1,57 @@
-# Reconstrucción óptica de vidrio
+# Optical glass surface reconstruction
 
-Aplicación Streamlit para estimar **las dos superficies exteriores** de un vidrio
-a partir de desplazamientos ópticos calibrados. Integra carga de mediciones,
-reconstrucción mediante optimización, visualización, exportación STL/STEP y
-comparación de rayos mediante simulación forward.
+This repository contains an interactive Streamlit application and research tools for reconstructing the **two exterior surfaces** of a glass object from calibrated optical ray measurements. Its intended application is laminated automotive glass, represented during reconstruction as one homogeneous medium with an effective refractive index, typically **1.52**, surrounded by air with index **1.00**.
 
-El vidrio laminado se representa durante el ajuste por un medio homogéneo de
-índice efectivo conocido, normalmente `1.52`, entre aire de índice `1`. La app
-permite después evaluar capas interiores supuestas o interfaces de un CAD.
-Esas capas interiores no se identifican de forma independiente en el ajuste.
-Los ejemplos incluidos son sintéticos y la precisión industrial queda pendiente
-de validación experimental.
+The app accepts synthetic examples, a displacement CSV with calibration, or ray data in NPZ format. It reconstructs the outer surfaces, displays interactive plots, exports a closed STL mesh and, when possible, an approximate STEP solid. A separate forward calculation compares measured rays with rays traced through a hypothetical multilayer model or user-supplied CAD interfaces. The internal interfaces in the interpolated model are assumptions; they are not independently recovered by the inverse reconstruction.
 
-## Contenido
+```text
+Input rays + two-screen displacement measurements + calibration
+                              |
+                              v
+             outgoing ray positions and directions
+                              |
+                              v
+             inverse fit: two exterior glass surfaces
+                       /                 \
+                      v                   v
+             STL / optional STEP    forward ray tracing
+                                    and measurement comparison
+```
 
-- [Software, licencias y dependencias](#software-licencias-y-dependencias)
-- [Instalación y ejecución](#instalación-y-ejecución)
-- [Entradas](#entradas)
-- [Guía de uso y salidas](#guía-de-uso-y-salidas)
-- [Ejemplo reproducible con mediciones curvas y ruido](#ejemplo-reproducible-con-mediciones-curvas-y-ruido)
-- [Método y limitaciones](#método-y-limitaciones)
-- [Pruebas, estructura y documentación](#pruebas-estructura-y-documentación)
+All computational coordinates, heights, and displacements use **millimetres**; directions are unit vectors. Rays propagate in `+Z`. The initial 3D view shows incoming rays from the left and outgoing rays toward the right.
 
-## Software, licencias y dependencias
+## Contents
 
-Se recomienda **Python 3.13 de 64 bits**, como en la imagen Docker. La interfaz
-funciona en un navegador. Los cálculos y archivos usan **mm**; las direcciones
-son vectores unitarios y los rayos avanzan hacia `+Z`.
+- [Software, licenses and dependencies](#software-licenses-and-dependencies)
+- [Installation and execution](#installation-and-execution)
+- [Measurement inputs](#measurement-inputs)
+- [Using the app and interpreting outputs](#using-the-app-and-interpreting-outputs)
+- [Reproducible noisy curved example](#reproducible-noisy-curved-example)
+- [Reconstruction and forward validation](#reconstruction-and-forward-validation)
+- [Assumptions, limitations and accuracy](#assumptions-limitations-and-accuracy)
+- [Command-line tools, notebooks and tests](#command-line-tools-notebooks-and-tests)
+- [Repository structure and deployment](#repository-structure-and-deployment)
 
-| Dependencia | Versión de la app | Uso | Licencia principal |
-|---|---|---|---|
-| NumPy | 2.5.4 | Arreglos y geometría | BSD y avisos de componentes |
-| SciPy | 1.18.1 | Optimización y búsqueda espacial | BSD y avisos de componentes |
-| Streamlit | 1.68.0 | Aplicación web | Apache 2.0 |
-| Plotly | 7.1.0 | Figuras interactivas y PNG | MIT |
-| Numba | 0.68.1 | Dependencia numérica del proyecto | BSD |
-| CadQuery | 2.8.0 | Importación y exportación STEP | Apache 2.0 |
-| pytest | 9.2.0 | Pruebas | MIT |
+## Software, licenses and dependencies
 
-`requirements.txt` delega en [app/requirements.txt](app/requirements.txt), que
-declara estas versiones e incluye soporte STEP para el servidor. Los cuadernos
-de investigación tienen dependencias adicionales en
-[notebooks/requirements.txt](notebooks/requirements.txt).
+Python **3.13, 64-bit**, is recommended and is used by the supplied Docker image. The app runs in a web browser. Dependencies are pinned in [app/requirements.txt](app/requirements.txt); the root [requirements.txt](requirements.txt) includes that file.
 
-**El proyecto todavía no declara una licencia propia en un archivo LICENSE.**
-La decisión corresponde a sus titulares. Las dependencias conservan sus licencias
-y avisos; consulte [software y licencias](docs/LICENCIAS.md). Esta entrega no
-otorga permisos adicionales sobre código, datos o marcas de terceros.
+| Software | App version | Purpose | Main license |
+|---|---:|---|---|
+| Python | 3.13 recommended | Runtime | Python Software Foundation License |
+| NumPy | 2.5.4 | Arrays and geometry | BSD; additional bundled notices apply |
+| SciPy | 1.18.1 | Optimization and spatial searches | BSD; additional bundled notices apply |
+| Streamlit | 1.68.0 | Web interface | Apache 2.0 |
+| Plotly | 7.1.0 | Interactive plots | MIT |
+| Numba | 0.68.1 | Numerical dependency | BSD |
+| CadQuery | 2.8.0 | STEP import and export | Apache 2.0; dependencies have separate notices |
+| pytest | 9.2.0 | Automated tests | MIT |
 
-## Instalación y ejecución
+The repository does **not currently declare a project license** in a `LICENSE` file. The owners must choose the terms for their code and data. Third-party packages retain their own licenses and notices; see [software and license details](docs/LICENCIAS.md). The research notebooks have additional dependencies in [notebooks/requirements.txt](notebooks/requirements.txt).
 
-Ejecute los comandos desde la raíz del repositorio. En Windows/PowerShell:
+## Installation and execution
+
+From the repository root, using Windows PowerShell:
 
 ```powershell
 py -3.13 -m venv .venv
@@ -58,7 +59,7 @@ py -3.13 -m venv .venv
 .venv/Scripts/python.exe -m streamlit run app/main.py
 ```
 
-En Linux/macOS, con Python 3.13 disponible:
+On Linux or macOS, with Python 3.13 installed:
 
 ```bash
 python3.13 -m venv .venv
@@ -66,214 +67,192 @@ python3.13 -m venv .venv
 .venv/bin/python -m streamlit run app/main.py
 ```
 
-Abra la dirección indicada, normalmente `http://localhost:8501`. Para detener
-el servidor use `Ctrl+C` en su terminal. No necesita activar el entorno si usa
-directamente su ejecutable como en los comandos anteriores.
+Open the address printed by Streamlit, usually `http://localhost:8501`. Stop the server with `Ctrl+C`. CadQuery is included in the app requirements; if it cannot be imported, reconstruction and STL remain available while STEP controls are hidden.
 
-Para ejecutar la imagen con dependencias CAD y bibliotecas del sistema incluidas:
+To use the supplied container, start Docker and run from the repository root:
 
 ```bash
-docker build -t vidrio-optico .
-docker run --rm -p 7860:7860 vidrio-optico
+docker build -t optical-glass .
+docker run --rm -p 7860:7860 optical-glass
 ```
 
-Abra `http://localhost:7860`. Esto requiere un motor Docker activo. Las instrucciones
-de contraseña `APP_PASSWORD`, alojamiento y configuración de servidor están en
-[operación y despliegue](docs/OPERACION.md). En Streamlit Community Cloud conserve
-`app/main.py` como entrada y `app/requirements.txt` junto a ella; esa lista incluye
-CadQuery para que STEP esté disponible también en la instancia remota.
+Open `http://localhost:7860`. The image includes CAD dependencies. For Streamlit Community Cloud, use `app/main.py` as the entry point: `app/requirements.txt` is beside the entry point and includes CadQuery. Optional shared-password access uses `APP_PASSWORD`; the existing [deployment guide](docs/OPERACION.md) explains password setup and hosting in Spanish. The password is not a substitute for the hosting provider's access controls.
 
-## Entradas
+## Measurement inputs
 
-La app admite tres orígenes: **ejemplo sintético**, **CSV de desplazamientos más
-calibración JSON** o **RayData NPZ**. Se debe conservar la correspondencia del
-mismo rayo en todas las mediciones y usar una cuadrícula rectangular completa,
-de al menos `3 × 3`, sin celdas duplicadas ni números no finitos.
+The app accepts a **Synthetic example**, **Displacement CSV** plus calibration JSON, or **RayData NPZ**. CSV measurements must form a complete rectangular grid of at least `3 × 3` identified rays, with increasing source X by column and Y by row. Duplicate IDs/cells, missing samples and nonfinite values are rejected.
 
-### CSV de desplazamientos
+### Displacement CSV
 
-Cada fila representa un rayo. El archivo es UTF-8, separado por comas, con
-encabezado y punto decimal. Se mide la posición de cada punto luminoso con y
-sin vidrio sobre dos pantallas situadas después de toda la muestra. Las pantallas
-son planos XY a diferentes Z, registrados en el mismo marco cartesiano. Se pueden
-adquirir secuencialmente si la muestra, la fuente y el registro permanecen estables.
+Each row describes one matched ray. Use UTF-8, comma delimiters, a header and decimal points. The ray is measured on two calibrated downstream screens in the same laboratory coordinate system. The displacement at each screen is the spot position **with glass minus without glass**. Both screen planes are parallel to XY in the converter and must lie beyond the entire sample. They may be measured sequentially by moving one screen if the source, sample and registration remain fixed.
 
-| Columna | Significado |
+| Column | Meaning |
 |---|---|
-| `ray_id` | Identificador único compartido por las dos adquisiciones. |
-| `row`, `col` | Índices de cuadrícula desde cero. X aumenta por columnas; Y por filas. |
-| `source_x_mm`, `source_y_mm` | XY donde el rayo incidente cruza el plano `h1_mm`. |
-| `screen1_dx_mm`, `screen1_dy_mm` | Posición con vidrio menos posición sin vidrio en pantalla 1. |
-| `screen2_dx_mm`, `screen2_dy_mm` | La misma diferencia en pantalla 2. |
-| `in_x`, `in_y`, `in_z` | Opcionales: dirección incidente por rayo; deben existir las tres. |
+| `ray_id` | Unique ray identifier shared across acquisitions. |
+| `row`, `col` | Zero-based grid indices. |
+| `source_x_mm`, `source_y_mm` | Incident ray XY position on the entrance plane `h1_mm`. |
+| `screen1_dx_mm`, `screen1_dy_mm` | Signed XY displacement at screen 1, in mm. |
+| `screen2_dx_mm`, `screen2_dy_mm` | Signed XY displacement at screen 2, in mm. |
+| `in_x`, `in_y`, `in_z` | Optional incident direction per ray; provide all three columns together. |
 
-La app recibe posiciones ya calibradas en mm. La conversión desde píxeles,
-corrección de distorsión, alineación de pantallas e identificación de rayos se
-realizan previamente en el experimento.
+The converter starts with physical coordinates in mm. Camera pixel calibration, distortion correction, screen alignment, reference acquisition and ray matching must be performed before import.
 
-### Calibración JSON y referencias geométricas
+### Calibration JSON and independent references
 
-| Campo | Información requerida |
+| Field | Meaning |
 |---|---|
-| `schema`, `units` | `ray-displacements-v1` y `mm`. |
-| `h1_mm` | Z del plano de posiciones incidentes. |
-| `screen1_z_mm`, `screen2_z_mm` | Z de las pantallas; `h1 < screen1 < screen2`. |
-| `incident_direction` | Dirección común si no existen columnas `in_*`; `[0,0,1]` para fuente colimada en Z. |
-| `n1`, `n2`, `n3` | Índices de entrada, vidrio representativo y salida. |
-| `anchors.ray_id` | Identificador del rayo de referencia. |
-| `anchors.f_mm`, `anchors.g_mm` | Dos alturas Z conocidas donde ese mismo rayo corta las caras. |
-| `f_bounds_mm`, `g_bounds_mm` | Límites plausibles de altura para cada cara. |
+| `schema`, `units` | Must be `ray-displacements-v1` and `mm`. |
+| `h1_mm` | Z coordinate of the incident-position plane. |
+| `screen1_z_mm`, `screen2_z_mm` | Z coordinates of the two screens, with `h1 < screen1 < screen2`. |
+| `incident_direction` | Common incident direction if `in_*` columns are absent; `[0,0,1]` represents a collimated +Z source. |
+| `n1`, `n2`, `n3` | Refractive indices of the entrance medium, effective glass, and exit medium. |
+| `anchors.ray_id` | Identifier of the reference ray in the CSV. |
+| `anchors.f_mm`, `anchors.g_mm` | Independently known Z heights where that same ray intersects the front and back surfaces. |
+| `f_bounds_mm`, `g_bounds_mm` | Plausible lower and upper Z bounds for the two surfaces. |
 
-Las alturas de referencia deben obtenerse independientemente y estar estrictamente
-dentro de las cotas de su cara y entre los planos de entrada y salida. La altura
-posterior de referencia debe superar la frontal. Las cotas pueden solaparse en Z
-en la app para superficies curvas. Si faltan referencias o cotas en el JSON,
-introdúzcalas en el formulario. El espesor nominal por sí solo no sustituye estas
-dos alturas de intersección de un mismo rayo.
+The references must lie strictly inside their respective bounds and between the entrance and first observation planes. The back reference must be above the front reference. Bounds may overlap in Z for curved surfaces. References and bounds can instead be entered in the app; they are not contained in a measurement-only NPZ. A nominal thickness alone does not generally give the two reference heights, because the two intersections of a refracted ray may have different physical XY coordinates.
 
-El JSON debe corresponder a la geometría y al montaje del CSV. El ejemplo de entrega
-incluye su [calibración correcta](examples/curved_noisy/calibracion.json).
+An illustrative calibration is shown below. Replace its values with independently established information for the actual experiment.
 
-### Alternativa RayData NPZ
+```json
+{
+  "schema": "ray-displacements-v1",
+  "units": "mm",
+  "h1_mm": 0.0,
+  "screen1_z_mm": 1000.0,
+  "screen2_z_mm": 1500.0,
+  "incident_direction": [0.0, 0.0, 1.0],
+  "n1": 1.0,
+  "n2": 1.52,
+  "n3": 1.0,
+  "anchors": {"ray_id": "R010_C010", "f_mm": 300.0, "g_mm": 306.38},
+  "f_bounds_mm": [100.0, 550.0],
+  "g_bounds_mm": [100.0, 565.0]
+}
+```
 
-Contiene `x: (nx,)`, `y: (ny,)`, `w_in` y `w_out: (ny,nx,3)`,
-`exit_xy: (ny,nx,2)` y escalares `h1,h2,n1,n2,n3`. `h2` corresponde a la primera
-pantalla. Las referencias geométricas se introducen por separado en la UI.
+For incident direction `u`, the converter calculates the no-glass baseline `Bₖ`, the measured point `Qₖ`, and the outgoing direction:
 
-El conversor obtiene la dirección saliente normalizando el vector que une los
-dos puntos medidos. Una sola pantalla generalmente no determina simultáneamente
-posición y dirección. Véase [entradas y salidas](docs/ENTRADAS_SALIDAS.md).
+```text
+Bₖ = source_xy + (zₖ − h1) * u_xy / u_z
+Qₖ = Bₖ + displacementₖ
+w_out = normalize(Q₂.x − Q₁.x, Q₂.y − Q₁.y, z₂ − z₁)
+exit_xy = Q₁
+```
 
-## Guía de uso y salidas
+Two screen positions define the outgoing line; one screen alone generally does not determine both exit position and direction. The first screen becomes the ray-data observation plane `h2`.
 
-1. Seleccione el origen y pulse **Preparar CSV**, **Preparar NPZ** o **Cargar
-   ejemplo sintético**, según corresponda.
-2. Revise referencias, cotas, índices y planos en **1. Reconstrucción**. Pulse
-   **Reconstruir** para ejecutar el ajuste. `max_nfev` limita las evaluaciones.
-3. Examine los diagnósticos y las figuras. Puede girar la cámara y exportar PNG
-   desde la barra de Plotly. La vista inicial coloca entrada a la izquierda y
-   salida a la derecha. Exagerar Z o desplazar la vista de una cara no altera CAD.
-4. Pulse **Preparar STL y reporte** y descargue ambos. Con soporte CAD disponible,
-   puede usar **Preparar STEP aproximado** y descargarlo si pasa sus comprobaciones.
-5. En **2. Validación forward**, modifique fracción central e índices o seleccione
-   interfaces STEP. Los controles reutilizan la geometría ya reconstruida.
+### RayData NPZ
 
-| Salida | Interpretación |
+The alternative NPZ contains `x: (nx,)`, `y: (ny,)`, `w_in` and `w_out: (ny,nx,3)`, `exit_xy: (ny,nx,2)`, and scalars `h1`, `h2`, `n1`, `n2`, `n3`. Positions are in mm. Enter reference heights and bounds separately in the UI.
+
+## Using the app and interpreting outputs
+
+1. Select **Synthetic example**, **Displacement CSV**, or **RayData NPZ** and click the corresponding load/prepare button.
+2. Check the known front and back reference heights, bounds, refractive indices and plane positions. Click **Reconstruct**. The `max_nfev` control limits optimizer evaluations.
+3. Explore the 3D geometry, rays, reconstruction diagnostics, the 2D `g − f` heatmap and separate views of each interface. Plotly controls allow rotation, zoom and PNG export. Z exaggeration and individual reference-plane shifts change the display only.
+4. Under **Export to CAD**, click **Prepare STL and report** and download the files. When CadQuery is available, **Prepare approximate STEP** is also offered; the download appears only if the approximation passes validation.
+5. Under **Forward validation**, adjust the interpolated middle-layer fraction and indices or select **Interfaces CAD STEP**. Forward controls reuse the stored reconstruction rather than fitting it again. CSV uploads support this same validation once reconstruction succeeds.
+
+| Output | Meaning |
 |---|---|
-| Geometría 3D y rayos | Dos caras reconstruidas y segmentos incidentes/interiores/salientes. |
-| Mapa 2D `g − f` | Separación Z entre intersecciones del mismo rayo, en mm; no necesariamente espesor normal. |
-| Vistas de cada cara | Forma frontal y posterior sobre sus propios planos de referencia visuales. |
-| Diagnósticos | Convergencia, energía, residuos de PDE/Snell, cotas y comprobaciones geométricas. |
-| `vidrio.stl` y reporte JSON | Malla cerrada en mm y comprobaciones de calidad. |
-| STEP y reporte opcionales | Aproximación spline; exige sólido válido y diferencia de volumen respecto al STL menor de 0.5 %. |
-| `mediciones.npz` | Mediciones RayData portables; no es el archivo de superficies reconstruidas. |
-| Métricas forward | RMSE y máximo de posición en mm y dirección en mrad, con conteos de rayos válidos. |
+| 3D surfaces and ray segments | Physical reconstructed surfaces and incident, internal and measured outgoing paths. |
+| `f`, `g` | `(ny,nx)` heights where each input ray meets the front/back interface. |
+| `p1`, `p2` | `(ny,nx,3)` physical XYZ intersection grids used to construct exports. |
+| `g − f` heatmap | Z separation between intersections of the same ray, in mm. It is not generally normal thickness or thickness at common physical XY. |
+| Diagnostics | Solver status, energy, PDE/Snell residuals, active bounds and mesh checks. Convergence alone does not prove accuracy or uniqueness. |
+| STL and JSON report | Closed triangulated surface over the measured aperture, with mesh-quality information. Import STL as mm because STL has no standard unit metadata. |
+| Optional STEP and JSON report | Approximate spline solid. Its shell must be closed and valid and its volume must differ from the STL by less than 0.5%; this does not certify surface distance. |
+| RayData NPZ | Downloadable measurement data, not a file containing reconstructed surface arrays. |
+| Forward metrics | Position RMSE/max in mm and angular RMSE/max in mrad, evaluated over common valid rays; invalid and edge-ray counts are shown. |
 
-El STL cierra la **apertura medida** con paredes inferidas. No mide el contorno
-real de fabricación. Seleccione mm al importarlo porque STL no guarda unidades
-estándar. La comprobación de volumen STEP no certifica distancia superficial ni
-tolerancia de fabricación. El resultado numérico interno contiene `f,g: (ny,nx)`
-y `p1,p2: (ny,nx,3)`; estos últimos son los puntos físicos usados para exportación.
+STL and STEP side walls are inferred closures of the measured aperture, not measurements of the manufactured part boundary. The STEP surface is an approximation and is not the original parametric CAD model.
 
-## Ejemplo reproducible con mediciones curvas y ruido
+## Reproducible noisy curved example
 
-Use exclusivamente esta pareja de archivos:
+Use this specific pair:
 
 - [desplazamientos_curve_noisy.csv](examples/curved_noisy/desplazamientos_curve_noisy.csv)
 - [calibracion.json](examples/curved_noisy/calibracion.json)
 
-El CSV original se conserva sin cambios. Aunque su nombre dice “curve”, contiene
-el caso de **paraboloides**, `21 × 21` rayos sobre `1500 × 1000 mm`, con ruido
-gaussiano de `σ = 0.001 mm` por componente y semilla `42`. La geometría verdadera
-tiene separación normal de `6.38 mm`, fuente `+Z` e índices `1 / 1.52 / 1`.
+Despite its historical filename, the CSV represents the **paraboloid** example. It contains a `21 × 21` ray grid over a `1500 × 1000 mm` input aperture, with a simulated normal thickness of `6.38 mm`, indices `1 / 1.52 / 1`, and +Z illumination. Independent Gaussian noise with standard deviation **0.001 mm per final displacement component** was added using seed `42`. The supplied JSON matches this geometry; its `noise` field records the original ideal data rather than the added noise and is not used by the solver.
 
-**No lo combine con `app/examples/calibracion.json`:** ese JSON pertenece a la
-curvatura suave ideal y tiene cotas diferentes. La pareja de entrega usa la
-calibración correspondiente a `app/examples/paraboloids/`. El historial y los
-comandos para regenerar la realización están en el [README del ejemplo](examples/curved_noisy/README.md).
+Do not pair this CSV with `app/examples/calibracion.json`: that calibration belongs to the gentler curved example and has different height bounds.
 
-Para reproducirlo en la app:
+1. Start the app, select **Displacement CSV**, upload both files and click **Prepare CSV**.
+2. Verify the `21 × 21` grid, anchor row/column `10`, reference heights `f=300 mm`, `g=306.38 mm`, front bounds `[100,550] mm`, back bounds `[100,565] mm`, and screen heights `1000` and `1500 mm`.
+3. Click **Reconstruct**, inspect the height map and choose **Prepare STL and report**.
+4. Under **Forward validation**, leave the middle fraction at `1/3` and all internal indices at `1.52`; the equal-index consistency check should pass. Change the middle index to `1.48` to examine another hypothetical stack.
 
-1. Arranque Streamlit según la instalación anterior.
-2. Elija **CSV de desplazamientos** y cargue los dos archivos de esta sección.
-3. Pulse **Preparar CSV**. Debe reconocer `21 × 21` rayos. La referencia está en
-   fila/columna `10`, con `f = 300 mm`, `g = 306.38 mm`; cotas frontales `[100,550]`
-   y posteriores `[100,565]` mm. Pantallas en Z `1000` y `1500` mm.
-4. Pulse **Reconstruir**, examine el mapa `g − f` y descargue STL y reporte.
-5. En validación deje inicialmente los tres índices interiores en `1.52` y la
-   fracción central en `1/3`. Revise la consistencia entre trazado homogéneo y
-   multicapa de índices iguales, los rayos excluidos y el error frente a medición.
-6. Cambie el índice central para estudiar la hipótesis de laminado. Esto no vuelve
-   a estimar las superficies ni identifica el material real.
+On the documented local run, the optimizer converged in 36 evaluations, the STL had 882 vertices and 1,760 triangles, and all 441 baseline forward rays were valid. The front/back height RMSE against the known synthetic surfaces was approximately **1.86/1.66 mm**. This illustrates sensitivity to noise; convergence is not evidence of industrial accuracy. In this case the STEP approximation was rejected because its volume differed from the STL by approximately **0.679%**, above the existing 0.5% acceptance limit. STL remains available.
 
-El ruido puede inducir errores apreciables de forma aun con convergencia. Esta
-demostración sirve para reproducir y estudiar el método, no para acreditar una
-precisión industrial. Los resultados verificados y sus tolerancias de lectura
-están en la documentación del ejemplo.
+To regenerate the CSV without overwriting the supplied file:
 
-## Método y limitaciones
+```powershell
+New-Item -ItemType Directory -Force output | Out-Null
+.venv/Scripts/python.exe -m app.add_displacement_noise app/examples/paraboloids/desplazamientos.csv output/noisy_reproduced.csv --sigma-mm 0.001 --seed 42
+Get-FileHash examples/curved_noisy/desplazamientos_curve_noisy.csv -Algorithm SHA256
+Get-FileHash output/noisy_reproduced.csv -Algorithm SHA256
+```
 
-La reconstrucción se basa en Rubinstein y Wolansky, *Reconstruction of Optical
-Surfaces from Ray Data*, Optical Review 8, 281–283 (2001),
-[DOI: 10.1007/s10043-001-0281-4](https://doi.org/10.1007/s10043-001-0281-4).
-Se buscan conjuntamente dos campos de altura. Las direcciones incidentes,
-salientes e interiores exigen pendientes por Snell; se minimiza el desacuerdo
-con las derivadas discretas de las dos alturas mediante `least_squares`. Las
-referencias se fijan exactamente. La geometría verdadera no entra en el ajuste.
+The hashes should match for the supplied data and current generator. The [example details](examples/curved_noisy/README.md) include the complete verification figures and a Python-only reproduction.
 
-La validación forward compara capas supuestas con mediciones y con el modelo
-homogéneo. También muestra el error homogéneo frente a medición, que incluye el
-error previo de reconstrucción y discretización. Las caras internas interpoladas
-siguen conectores entre puntos del mismo rayo y no garantizan espesor normal
-uniforme. El trazado STEP requiere selección, orden y registro explícitos de caras.
+The app also supplies ideal windshield-scale examples: gentle curvature, two planes, a tilted slab, cylindrical curvature, spheres, paraboloids, eccentric curvature and freeform surfaces. They are synthetic test shapes, not production windshield specifications. The downloadable CSV and NPZ for a preset describe the same simulated experiment; `truth.json` is used for independent testing and is not supplied to the inverse fit.
 
-Se presuponen caras suaves sin pliegues en su proyección XY, correspondencia de
-rayos correcta, transmisión hacia `+Z` e índices conocidos. Faltantes, dispersión,
-reflexiones múltiples y formas con voladizos quedan fuera del ajuste actual.
-No se estiman índices, incertidumbre ni capas internas desconocidas. Las derivadas
-amplifican ruido; converger no prueba unicidad ni exactitud. La referencia de
-`6.38 mm` es una condición de simulación, no un rango de aplicabilidad validado.
+## Reconstruction and forward validation
 
-## Pruebas, estructura y documentación
+The inverse method implements the two-interface equations of Rubinstein and Wolansky, *Reconstruction of Optical Surfaces from Ray Data*, Optical Review 8, 281–283 (2001), [DOI: 10.1007/s10043-001-0281-4](https://doi.org/10.1007/s10043-001-0281-4). This repository is a numerical implementation, not software supplied by the authors.
 
-Desde la raíz, en el mismo entorno:
+For each ray, the unknown fields `f(x,y)` and `g(x,y)` give its front and back intersection heights. These heights determine the physical points and the internal ray. Snell's law gives required surface slopes, which are related to derivatives of `f` and `g` by the ray parameterization. The solver minimizes the weighted sum of squared discrepancies for the four derivatives `f_x`, `f_y`, `g_x`, `g_y` using `scipy.optimize.least_squares`; both surfaces are fitted jointly. Reference heights are fixed and height bounds are enforced. Overlapping bounds use an ordered parameterization that maintains `g > f` for each ray.
+
+For the interpolated forward model, the two exterior points for a matched ray are `p1` and `p2`. For middle-layer fraction `m`, the four modeled interfaces are placed at fractions `0`, `(1−m)/2`, `(1+m)/2`, and `1` along `p1 → p2`. Rays are traced through air, outer layer, middle layer, outer layer and air using their specified indices. These connectors are not generally surface normals, so displayed layer widths need not equal normal thickness.
+
+The comparisons distinguish **multilayer vs. measured**, **multilayer vs. baseline**, and **baseline vs. measured**. The last is the pre-existing reconstruction and discretization floor; it is not assumed zero. The equal-index consistency check compares the multilayer trace with the homogeneous baseline. The reported optical-path-weighted effective index describes traced optical path length; it does not reproduce all multilayer refraction by itself.
+
+For STEP validation, select the optical faces or shells, assign their order and refractive indices, and register their units, rotation and translation in the measurement frame. The app does not identify the correct materials, interfaces or registration automatically. CAD tracing uses tessellated facets and excludes invalid rays.
+
+## Assumptions, limitations and accuracy
+
+- The inverse solver assumes smooth single-valued surfaces with unfolded XY projections, correct ray correspondence, known indices, forward transmission and a complete rectangular grid. Arbitrary overhangs, missing rays and multiple reflections are outside its scope.
+- It does not independently estimate the actual internal interfaces, refractive indices or measurement uncertainty. The assumed index should be calibrated for the material and wavelength.
+- References establish prescribed heights but do not guarantee a unique solution for every configuration. For example, a normal-incidence plane slab can be translated along Z without changing the outgoing rays.
+- Differentiation can amplify measurement noise. Small residuals, convergence, a valid STL or a successful forward comparison do not on their own certify geometry or manufacturing tolerances.
+- The 6.38 mm thickness and 1.5 × 1.0 m aperture are simulation conditions, not a validated range of applicability. Real measurements should be compared with independently measured surfaces and application-specific tolerances before industrial use.
+
+## Command-line tools, notebooks and tests
+
+The original small-aperture example can run without the UI:
+
+```powershell
+.venv/Scripts/python.exe measurements_to_rays.py examples/displacements/measurements.csv --calibration examples/displacements/calibration.json --output output/measurement_pipeline/rays.npz --reconstruct
+.venv/Scripts/python.exe reconstruction_to_stl.py output/measurement_pipeline/rays_reconstruction.npz --output output/measurement_pipeline/glass.stl
+```
+
+The command-line reconstruction uses the original solver with disjoint height bounds. For overlapping bounds, use the app or `app.io_adapters.run_reconstruction`. `read_csv_upload(csv_bytes, json_bytes)` returns `(data, settings)`; the reconstruction wrapper returns `f`, `g`, `p1`, `p2` and diagnostics.
+
+Research notebooks are in [notebooks/](notebooks/). Install [their optional dependencies](notebooks/requirements.txt) and run them with the repository root as the working directory. `tools/build_notebook.py` and `tools/build_laminated_notebook.py` retain their historical output paths and can overwrite generated notebooks in the root. The generated laminated notebook fits a constrained base shape with known layer thicknesses and indices; its objective is a forward-ray fit, not the paper's original two-interface PDE system.
+
+Run the test suite from the repository root:
 
 ```powershell
 .venv/Scripts/python.exe -m pytest app_tests tests -q
 ```
 
-Las pruebas cubren física, reconstrucción, conversión, STL/STEP, interfaz, forward
-y arranque HTTP real. Incluyen comparaciones independientes y casos de refinamiento.
-Las pruebas CAD requieren CadQuery; el build Docker requiere su motor y no se
-deduce del arranque local. Los datos de regresión se conservan con las pruebas.
-La revisión de organización obtuvo 98 pruebas aprobadas y una aserción de tiempo
-CAD fallida, presente también en la ejecución inicial; consulte los
-[resultados y límites de verificación](docs/VERIFICACION.md).
+Tests cover physics, conversion, reconstruction, UI, forward tracing, CAD, export and HTTP startup. The previous organization audit recorded **98 passes and one CAD performance threshold failure**, both before and after the move; see [verification details](docs/VERIFICACION.md). Timing depends on the machine. A local test run does not certify a Docker build, cloud deployment or experimental accuracy.
 
-```text
-app/                  Interfaz y servicios; ejemplos integrados y despliegue
-docs/                 Operación, formatos, arquitectura y licencias
-examples/curved_noisy/ Ejemplo reproducible de entrega
-examples/displacements/ Ejemplo pequeño del flujo de investigación
-notebooks/            Investigación histórica y dependencias opcionales
-tools/                Generadores y ejecutor originales
-app_tests/, tests/    Pruebas de aplicación y del núcleo
-reconstruction.py     Modelo inverso y física reutilizada
-measurements_to_rays.py Conversor de mediciones
-reconstruction_to_stl.py Exportador del flujo original
-demo.py, plots.py     Soporte reutilizado por la app y las demos
-Dockerfile            Imagen desplegable con CAD
-```
+## Repository structure and deployment
 
-Los módulos conservan sus rutas e importaciones para mantener el comportamiento
-existente. `output/` contiene resultados locales regenerables y se excluye de Git.
-Las cargas/resultados de la app viven en la sesión del servidor; descargue lo que
-necesite conservar. Los archivos `.streamlit/secrets.toml` y `.env` son locales.
+| Path | Purpose |
+|---|---|
+| `app/` | Streamlit interface, forward engines, CAD, exports and integrated examples. |
+| `reconstruction.py` | Two-interface inverse model and Snell calculations. |
+| `measurements_to_rays.py`, `reconstruction_to_stl.py` | Measurement conversion and original STL pipeline. |
+| `demo.py`, `plots.py` | Research demos and plotting support reused by the app. |
+| `examples/curved_noisy/` | Reproducible noisy paraboloid CSV and matching calibration. |
+| `examples/displacements/` | Smaller research example used by integration tests. |
+| `notebooks/`, `tools/` | Historical research notebooks, generators and execution tools. |
+| `app_tests/`, `tests/` | App and numerical tests, with regression fixtures. |
+| `docs/` | Operating, input/output, architecture, licensing and verification documents. |
+| `Dockerfile`, `app/deployment/` | Container and hosting configuration. |
 
-- [Arquitectura y cambios de organización](docs/ARQUITECTURA.md)
-- [Operación avanzada y despliegue](docs/OPERACION.md)
-- [Entradas y salidas detalladas](docs/ENTRADAS_SALIDAS.md)
-- [Implementación](docs/IMPLEMENTACION.md)
-- [Software y licencias](docs/LICENCIAS.md)
-- [Resultados de verificación](docs/VERIFICACION.md)
-- [Cuadernos de investigación](notebooks/README.md)
+`output/` is ignored by Git and holds locally generated results. App state and cached results are held in the server session and can be lost on restart; download needed files. Keep secrets and real company measurements out of a public repository. Supplementary documents retain their historical Spanish text; this README and the current app interface are in English.

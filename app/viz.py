@@ -1,4 +1,4 @@
-"""Spanish Plotly views requiring only recovered/measured geometry, never truth."""
+"""Plotly views requiring only recovered/measured geometry, never truth."""
 import numpy as np
 import plotly.graph_objects as go
 
@@ -19,7 +19,7 @@ def ray_subset(count, requested):
 
 
 def geometry_figure(interfaces, paths, ray_count=35, exaggeration=1., show_surfaces=True,
-                    show_rays=True, title='Geometría reconstruida', segment_names=None):
+                    show_rays=True, title='Reconstructed geometry', segment_names=None):
     """Draw physical XYZ with default +Z left-to-right; exaggeration=1 is true scale."""
     fig = go.Figure()
     if show_surfaces:
@@ -34,7 +34,7 @@ def geometry_figure(interfaces, paths, ray_count=35, exaggeration=1., show_surfa
                                         name=f"CAD {points.get('id', index+1)}", showlegend=True))
                 continue
             fig.add_trace(go.Surface(x=points[..., 0], y=points[..., 1], z=points[..., 2],
-                                    name=f'Interfaz {index+1}', showscale=False, opacity=.55,
+                                    name=f'Interface {index+1}', showscale=False, opacity=.55,
                                     colorscale=[[0, COLORS[index % len(COLORS)]], [1, COLORS[index % len(COLORS)]]],
                                     showlegend=True, hovertemplate='X: %{x:.4f} mm<br>Y: %{y:.4f} mm<br>Z: %{z:.4f} mm<extra></extra>'))
     paths = np.asarray(paths).reshape(-1, paths.shape[-2], 3)
@@ -45,7 +45,7 @@ def geometry_figure(interfaces, paths, ray_count=35, exaggeration=1., show_surfa
             separated = np.full((len(chosen), 3, 3), np.nan)
             separated[:, :2] = pieces
             lines = separated.reshape(-1, 3)
-            label = segment_names[segment] if segment_names else f'Tramo {segment+1}'
+            label = segment_names[segment] if segment_names else f'Segment {segment+1}'
             fig.add_trace(go.Scatter3d(x=lines[:, 0], y=lines[:, 1], z=lines[:, 2], mode='lines',
                                       name=label, line=dict(color=COLORS[segment % len(COLORS)], width=3)))
     coordinates = np.vstack([p['triangles'].reshape(-1, 3) if isinstance(p, dict) else p.reshape(-1, 3)
@@ -77,11 +77,11 @@ def height_difference_heatmap(data, result):
     figure = go.Figure(go.Heatmap(
         x=data['x'], y=data['y'], z=back-front, customdata=np.stack([front, back], axis=-1),
         colorscale=SURFACE_SCALE, zsmooth=False, colorbar=dict(title='g − f (mm)'),
-        hovertemplate='X de entrada: %{x:.3f} mm<br>Y de entrada: %{y:.3f} mm'
+        hovertemplate='Incident X: %{x:.3f} mm<br>Incident Y: %{y:.3f} mm'
                       '<br>f: %{customdata[0]:.6f} mm<br>g: %{customdata[1]:.6f} mm'
                       '<br>g − f: %{z:.6f} mm<extra></extra>'))
-    figure.update_layout(title='Mapa de alturas entre superficies: g − f',
-                         xaxis_title='X de entrada (mm)', yaxis_title='Y de entrada (mm)',
+    figure.update_layout(title='Height difference between surfaces: g − f',
+                         xaxis_title='Incident X (mm)', yaxis_title='Incident Y (mm)',
                          yaxis=dict(scaleanchor='x', scaleratio=1), height=550)
     return style_figure(figure)
 
@@ -99,8 +99,8 @@ def individual_surface_figure(points, label, *, view='3D', x=None, y=None, exagg
         figure = go.Figure(go.Heatmap(x=x, y=y, z=relative, colorscale=SURFACE_SCALE,
                                      colorbar=dict(title='ΔZ (mm)', len=.7, thickness=14), zsmooth=False,
                                      customdata=points[..., 2],
-                                     hovertemplate='X de entrada: %{x:.2f} mm<br>Y de entrada: %{y:.2f} mm<br>Z: %{customdata:.4f} mm<br>ΔZ: %{z:.4f} mm<extra></extra>'))
-        figure.update_layout(xaxis_title='X de entrada (mm)', yaxis_title='Y de entrada (mm)',
+                                     hovertemplate='Incident X: %{x:.2f} mm<br>Incident Y: %{y:.2f} mm<br>Z: %{customdata:.4f} mm<br>ΔZ: %{z:.4f} mm<extra></extra>'))
+        figure.update_layout(xaxis_title='Incident X (mm)', yaxis_title='Incident Y (mm)',
                              yaxis=dict(scaleanchor='x', scaleratio=1))
     else:
         figure = go.Figure(go.Surface(x=points[..., 0], y=points[..., 1], z=relative,
@@ -128,9 +128,9 @@ def individual_surface_figure(points, label, *, view='3D', x=None, y=None, exagg
 def exit_figure(multilayer, baseline, data, vector_scale=1.):
     """Compare actual screen spots with a selectable magnification of deviations."""
     fig = go.Figure()
-    for label, values, color in [('Medido', data['exit_xy'], '#222222'),
-                                  ('Base de dos interfaces', baseline['exit_xy'], '#2980b9'),
-                                  ('Multicapa', multilayer['exit_xy'], '#c0392b')]:
+    for label, values, color in [('Measured', data['exit_xy'], '#222222'),
+                                  ('Two-interface baseline', baseline['exit_xy'], '#2980b9'),
+                                  ('Multilayer', multilayer['exit_xy'], '#c0392b')]:
         flat = values.reshape(-1, 2)
         fig.add_trace(go.Scatter(x=flat[:, 0], y=flat[:, 1], mode='markers', name=label,
                                 marker=dict(size=4, color=color)))
@@ -141,8 +141,8 @@ def exit_figure(multilayer, baseline, data, vector_scale=1.):
     segments[:, 1] = measured+vector_scale*(traced-measured)
     lines = segments.reshape(-1, 2)
     fig.add_trace(go.Scatter(x=lines[:, 0], y=lines[:, 1], mode='lines',
-                            name=f'Desviación ×{vector_scale:g}', line=dict(color='#999999', width=1)))
-    fig.update_layout(title='Puntos de salida en el plano de observación',
+                            name=f'Deviation ×{vector_scale:g}', line=dict(color='#999999', width=1)))
+    fig.update_layout(title='Exit points on the observation plane',
                       xaxis_title='X (mm)', yaxis_title='Y (mm)', yaxis=dict(scaleanchor='x'), height=550)
     return style_figure(fig)
 
@@ -150,5 +150,5 @@ def exit_figure(multilayer, baseline, data, vector_scale=1.):
 def error_heatmap(errors, x, y):
     """Screen-position error labeled by incident ray coordinates."""
     figure = go.Figure(go.Heatmap(z=errors, x=x, y=y, colorscale=SURFACE_SCALE, colorbar=dict(title='Error (mm)'))).update_layout(
-        title='Desviación de posición frente a la medición', xaxis_title='X de entrada (mm)', yaxis_title='Y de entrada (mm)')
+        title='Position deviation from measurement', xaxis_title='Incident X (mm)', yaxis_title='Incident Y (mm)')
     return style_figure(figure)

@@ -153,33 +153,33 @@ def test_optional_cad_ui_assigns_registers_and_traces_without_refitting(step_box
         records = read_step_bytes(path.read_bytes(), area_min=500000)
     with patch('app.io_adapters.reconstruct', wraps=reconstruct) as fit:
         app = AppTest.from_file(ROOT/'app/main.py', default_timeout=60).run()
-        control(app.selectbox, 'Geometría del ejemplo').set_value('Curvatura suave')
-        control(app.slider, 'Puntos por eje (impar)').set_value(5)
-        button(app, 'Cargar ejemplo sintético').click().run()
-        button(app, 'Reconstruir').click().run()
+        control(app.selectbox, 'Example geometry').set_value('Gentle curvature')
+        control(app.slider, 'Points per axis (odd)').set_value(5)
+        button(app, 'Load synthetic example').click().run()
+        button(app, 'Reconstruct').click().run()
         assert not app.exception
-        button(app, 'Preparar STEP aproximado').click().run()
+        button(app, 'Prepare approximate STEP').click().run()
         assert not app.exception
         assert len(app.session_state['step_downloads'][0]) > 1000
         app.session_state['cad_records'] = records
         app.session_state['cad_version'] = 1
-        control(app.radio, 'Geometría para la validación').set_value('Interfaces CAD STEP').run()
+        control(app.radio, 'Validation geometry').set_value('Interfaces CAD STEP').run()
         assert not app.exception
-        assert control(app.slider, 'Fracción central CAD (sin correspondencia estructurada)').disabled
-        control(app.checkbox, 'Confirmo el orden, las unidades y el registro CAD').check().run()
-        control(app.number_input, 'Traslación Z (mm)').set_value(.1).run()
+        assert control(app.slider, 'CAD middle fraction (no structured correspondence)').disabled
+        control(app.checkbox, 'I confirm the CAD order, units and registration').check().run()
+        control(app.number_input, 'Translation Z (mm)').set_value(.1).run()
         assert not app.exception
-        assert any('Rayos CAD válidos: 25/25' in item.value for item in app.info)
+        assert any('Valid CAD rays: 25/25' in item.value for item in app.info)
         assert fit.call_count == 1
 
 
 def test_app_still_works_without_optional_cad():
     with patch('app.cad_to_mesh.cad_available', return_value=False):
         app = AppTest.from_file(ROOT/'app/main.py', default_timeout=60).run()
-        control(app.slider, 'Puntos por eje (impar)').set_value(5)
-        button(app, 'Cargar ejemplo sintético').click().run()
-        button(app, 'Reconstruir').click().run()
+        control(app.slider, 'Points per axis (odd)').set_value(5)
+        button(app, 'Load synthetic example').click().run()
+        button(app, 'Reconstruct').click().run()
         assert not app.exception
-        assert not any(item.label == 'Preparar STEP aproximado' for item in app.button)
-        button(app, 'Preparar STL y reporte').click().run()
+        assert not any(item.label == 'Prepare approximate STEP' for item in app.button)
+        button(app, 'Prepare STL and report').click().run()
         assert len(app.session_state['stl_downloads'][0]) > 84

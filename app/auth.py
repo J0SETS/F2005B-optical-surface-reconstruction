@@ -32,20 +32,20 @@ def require_access(st):
         return True
     fingerprint = password_fingerprint(password)
     if st.session_state.get('_authenticated_for') == fingerprint:
-        if st.sidebar.button('Cerrar sesión'):
+        if st.sidebar.button('Log out'):
             # Remove private geometry, upload widgets, downloads and cache marker.
             st.session_state.clear()
             st.rerun()
         return True
-    st.subheader('Acceso a la aplicación')
+    st.subheader('Application access')
     with st.form('login'):
-        candidate = st.text_input('Contraseña', type='password', key='_login_password')
-        submitted = st.form_submit_button('Entrar')
+        candidate = st.text_input('Password', type='password', key='_login_password')
+        submitted = st.form_submit_button('Log in')
     if submitted:
         if passwords_match(candidate, password):
             st.session_state['_authenticated_for'] = fingerprint
             st.session_state.pop('_login_password', None)
             st.rerun()
         else:
-            st.error('Contraseña incorrecta.')
+            st.error('Incorrect password.')
     return False

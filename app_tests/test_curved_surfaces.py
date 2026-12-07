@@ -130,17 +130,17 @@ def test_spherical_preset_runs_in_ui_and_keeps_its_solve_when_changing_views():
     root = Path(__file__).resolve().parents[1]
     with patch('app.curved_reconstruction.reconstruct_ordered', wraps=reconstruct_ordered) as fit:
         app = AppTest.from_file(root/'app/main.py', default_timeout=60).run()
-        control(app.selectbox, 'Geometría del ejemplo').set_value('Esferas')
-        control(app.slider, 'Puntos por eje (impar)').set_value(11)
-        button(app, 'Cargar ejemplo sintético').click().run()
-        button(app, 'Reconstruir').click().run()
+        control(app.selectbox, 'Example geometry').set_value('Spheres')
+        control(app.slider, 'Points per axis (odd)').set_value(11)
+        button(app, 'Load synthetic example').click().run()
+        button(app, 'Reconstruct').click().run()
         assert not app.exception
         assert fit.call_count == 1
         result = app.session_state['solved']
         assert np.ptp(result['f']) > 190
         assert result['p1'][..., 2].max() > result['p2'][..., 2].min()
-        control(app.radio, 'Vista de cada interfaz').set_value('Mapas 2D').run()
-        button(app, 'Preparar STL y reporte').click().run()
+        control(app.radio, 'Interface view').set_value('2D maps').run()
+        button(app, 'Prepare STL and report').click().run()
         assert not app.exception
         assert fit.call_count == 1
         assert len(app.session_state['stl_downloads'][0]) > 84

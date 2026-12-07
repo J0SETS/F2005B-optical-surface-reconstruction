@@ -23,18 +23,18 @@ def test_gate_blocks_uploads_accepts_password_and_logs_out(monkeypatch):
     app = AppTest.from_file(ROOT/'app/main.py', default_timeout=30).run()
     assert not app.exception
     assert not app.radio
-    control(app.text_input, 'Contraseña').set_value('wrong')
-    button(app, 'Entrar').click().run()
-    assert any('Contraseña incorrecta' in error.value for error in app.error)
+    control(app.text_input, 'Password').set_value('wrong')
+    button(app, 'Log in').click().run()
+    assert any('Incorrect password' in error.value for error in app.error)
     assert not app.radio
-    control(app.text_input, 'Contraseña').set_value('synthetic-test-password')
-    button(app, 'Entrar').click().run()
+    control(app.text_input, 'Password').set_value('synthetic-test-password')
+    button(app, 'Log in').click().run()
     assert not app.exception
     assert app.radio
     assert '_login_password' not in app.session_state
-    button(app, 'Cargar ejemplo sintético').click().run()
+    button(app, 'Load synthetic example').click().run()
     assert 'input_data' in app.session_state
-    button(app, 'Cerrar sesión').click().run()
+    button(app, 'Log out').click().run()
     assert not app.exception
     assert 'input_data' not in app.session_state
     assert not app.radio
@@ -43,8 +43,8 @@ def test_gate_blocks_uploads_accepts_password_and_logs_out(monkeypatch):
 def test_password_rotation_revokes_an_existing_session(monkeypatch):
     monkeypatch.setenv('APP_PASSWORD', 'old-password')
     app = AppTest.from_file(ROOT/'app/main.py', default_timeout=30).run()
-    control(app.text_input, 'Contraseña').set_value('old-password')
-    button(app, 'Entrar').click().run()
+    control(app.text_input, 'Password').set_value('old-password')
+    button(app, 'Log in').click().run()
     assert app.radio
     monkeypatch.setenv('APP_PASSWORD', 'new-password')
     app.run()

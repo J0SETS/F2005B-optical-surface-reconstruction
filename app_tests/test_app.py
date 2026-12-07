@@ -105,11 +105,11 @@ def test_ui_reconstructs_once_and_forward_controls_reuse_stored_result():
     with patch('app.io_adapters.reconstruct', wraps=reconstruct) as fit:
         app = AppTest.from_file(ROOT/'app/main.py', default_timeout=30).run()
         assert not app.exception
-        control(app.slider, 'Puntos por eje (impar)').set_value(11)
-        button(app, 'Cargar ejemplo sintético').click().run()
+        control(app.slider, 'Points per axis (odd)').set_value(11)
+        button(app, 'Load synthetic example').click().run()
         assert not app.exception
         fit.assert_not_called()
-        button(app, 'Reconstruir').click().run()
+        button(app, 'Reconstruct').click().run()
         assert not app.exception
         assert fit.call_count == 1
         solved = app.session_state['solved']
@@ -117,25 +117,25 @@ def test_ui_reconstructs_once_and_forward_controls_reuse_stored_result():
         # The second chart, directly after the 3D reconstruction, is the 2D map.
         heatmap_spec = json.loads(app.get('plotly_chart')[1].proto.spec)
         assert heatmap_spec['data'][0]['type'] == 'heatmap'
-        assert heatmap_spec['layout']['title']['text'] == 'Mapa de alturas entre superficies: g − f'
+        assert heatmap_spec['layout']['title']['text'] == 'Height difference between surfaces: g − f'
         views = [json.loads(chart.proto.spec) for chart in app.get('plotly_chart')[2:4]]
         assert len(views) == 2
         assert all(view['data'][0]['type'] == 'surface' for view in views)
-        assert 'Frontal' in views[0]['layout']['title']['text']
-        assert 'Posterior' in views[1]['layout']['title']['text']
-        control(app.radio, 'Vista de cada interfaz').set_value('Mapas 2D').run()
+        assert 'Front' in views[0]['layout']['title']['text']
+        assert 'Back' in views[1]['layout']['title']['text']
+        control(app.radio, 'Interface view').set_value('2D maps').run()
         assert all(json.loads(chart.proto.spec)['data'][0]['type'] == 'heatmap'
                    for chart in app.get('plotly_chart')[2:4])
-        control(app.slider, 'Fracción de la capa central').set_value(.6).run()
-        control(app.number_input, 'Índice de la capa central').set_value(1.48).run()
-        control(app.slider, 'Número de rayos reconstruidos').set_value(10).run()
-        control(app.slider, 'Exageración Z').set_value(2.).run()
-        button(app, 'Preparar STL y reporte').click().run()
+        control(app.slider, 'Middle layer fraction').set_value(.6).run()
+        control(app.number_input, 'Middle layer refractive index').set_value(1.48).run()
+        control(app.slider, 'Number of reconstructed rays').set_value(10).run()
+        control(app.slider, 'Z exaggeration').set_value(2.).run()
+        button(app, 'Prepare STL and report').click().run()
         assert not app.exception
         assert fit.call_count == 1
         np.testing.assert_array_equal(app.session_state['solved']['p1'], solved['p1'])
         assert len(app.session_state['stl_downloads'][0]) > 84
-        assert any('Consistencia con índices iguales' in element.value for element in app.success)
+        assert any('Equal-index consistency' in element.value for element in app.success)
 
 
 def test_ui_missing_references_shows_empty_form_and_does_not_fit():
@@ -148,21 +148,21 @@ def test_ui_missing_references_shows_empty_form_and_does_not_fit():
         app.session_state['input_version'] = 1
         app.run()
         assert not app.exception
-        assert control(app.number_input, 'Altura frontal conocida f (mm)').value is None
-        assert control(app.number_input, 'Cota inferior f (mm)').value is None
-        button(app, 'Reconstruir').click().run()
+        assert control(app.number_input, 'Known front height f (mm)').value is None
+        assert control(app.number_input, 'Lower f bound (mm)').value is None
+        button(app, 'Reconstruct').click().run()
         assert not app.exception
         fit.assert_not_called()
-        assert any('No se pudo reconstruir' in error.value for error in app.error)
+        assert any('Could not reconstruct' in error.value for error in app.error)
 
 
 @pytest.mark.parametrize('exception', [ValueError('bad reference'), RuntimeError('no convergence')])
-def test_ui_frames_inverse_exceptions_in_spanish(exception):
+def test_ui_frames_inverse_exceptions_in_english(exception):
     with patch('app.io_adapters.reconstruct', side_effect=exception):
         app = AppTest.from_file(ROOT/'app/main.py', default_timeout=30).run()
-        control(app.slider, 'Puntos por eje (impar)').set_value(5)
-        button(app, 'Cargar ejemplo sintético').click().run()
-        button(app, 'Reconstruir').click().run()
+        control(app.slider, 'Points per axis (odd)').set_value(5)
+        button(app, 'Load synthetic example').click().run()
+        button(app, 'Reconstruct').click().run()
         assert not app.exception
-        assert any('No se pudo reconstruir' in error.value for error in app.error)
+        assert any('Could not reconstruct' in error.value for error in app.error)
         assert 'solved' not in app.session_state
