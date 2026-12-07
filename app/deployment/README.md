@@ -11,6 +11,6 @@ app_port: 7860
 
 Aplicación Streamlit con reconstrucción homogénea, validación multicapa y CAD.
 Este archivo es una plantilla de README raíz **para el repositorio del Space**.
-No sustituye el README de investigación del repositorio local.
+No sustituye la guía de usuario del repositorio local.
 
-Consulte `app/README.md` para los formatos, las limitaciones y el despliegue.
+Consulte `README.md` y `docs/OPERACION.md` para formatos, limitaciones y despliegue.

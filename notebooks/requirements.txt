@@ -1,0 +1,8 @@
+# Optional research environment, installed from the repository root.
+-r ../app/requirements.txt
+ipykernel==7.4.0
+matplotlib
+tqdm
+nbformat
+kaleido>=1.0
+nbclient>=0.10

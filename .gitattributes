@@ -1,0 +1,2 @@
+# Preserve the delivered measurement file byte-for-byte on every platform.
+examples/curved_noisy/desplazamientos_curve_noisy.csv -text

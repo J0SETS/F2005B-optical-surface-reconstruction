@@ -17,8 +17,11 @@ Thumbs.db
 # Temporary files
 tmp/
 
-# Generated demo artifacts
-output/*.npz
-output/*.json
-output/*.png
-output/*.html
+# Generated results (including subdirectories and export archives)
+output/
+
+# Local credentials
+.streamlit/secrets.toml
+.env
+.env.*
+!.env.example

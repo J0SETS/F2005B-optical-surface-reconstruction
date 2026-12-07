@@ -1,188 +1,279 @@
-# Reconstrucción óptica de vidrio a partir de rayos
+# Reconstrucción óptica de vidrio
 
-Este repositorio contiene una aplicación Streamlit y herramientas de investigación para estimar la geometría de **las dos caras exteriores** de un vidrio a partir de rayos incidentes y salientes. El caso de uso es un parabrisas laminado: durante la reconstrucción, toda la pila se aproxima por un material homogéneo de índice representativo `n₂ = 1.52`, entre aire de índice `n₁ = n₃ = 1`. Después se puede ensayar una **hipótesis** de capas interiores mediante trazado de rayos y comparar su salida con las mediciones. Esa segunda etapa no recupera por sí sola las interfaces interiores reales.
+Aplicación Streamlit para estimar **las dos superficies exteriores** de un vidrio
+a partir de desplazamientos ópticos calibrados. Integra carga de mediciones,
+reconstrucción mediante optimización, visualización, exportación STL/STEP y
+comparación de rayos mediante simulación forward.
 
-La aplicación web está en [app/main.py](app/main.py). El modelo inverso, los conversores y los cuadernos también pueden utilizarse sin interfaz. Todas las coordenadas, desplazamientos y alturas de cálculo están en **milímetros**; las direcciones son vectores unitarios sin unidades. Los rayos avanzan en `+Z`. La cámara 3D inicial los muestra entrando por la izquierda y saliendo por la derecha.
+El vidrio laminado se representa durante el ajuste por un medio homogéneo de
+índice efectivo conocido, normalmente `1.52`, entre aire de índice `1`. La app
+permite después evaluar capas interiores supuestas o interfaces de un CAD.
+Esas capas interiores no se identifican de forma independiente en el ajuste.
+Los ejemplos incluidos son sintéticos y la precisión industrial queda pendiente
+de validación experimental.
 
-## Qué hace el repositorio
+## Contenido
 
-```text
-Fuente y rayos incidentes + desplazamientos en dos pantallas
-                         + calibración y referencias geométricas
-                                │
-                                ▼
-                CSV → posiciones y direcciones de salida
-                                │
-                                ▼
-           ajuste inverso → dos superficies exteriores P₁ y P₂
-                                │
-                   ┌────────────┴────────────┐
-                   ▼                         ▼
-          STL / STEP aproximado     hipótesis de capas interiores
-                                             │
-                                             ▼
-                               trazado forward y comparación
-                               con los rayos de salida medidos
-```
+- [Software, licencias y dependencias](#software-licencias-y-dependencias)
+- [Instalación y ejecución](#instalación-y-ejecución)
+- [Entradas](#entradas)
+- [Guía de uso y salidas](#guía-de-uso-y-salidas)
+- [Ejemplo reproducible con mediciones curvas y ruido](#ejemplo-reproducible-con-mediciones-curvas-y-ruido)
+- [Método y limitaciones](#método-y-limitaciones)
+- [Pruebas, estructura y documentación](#pruebas-estructura-y-documentación)
 
-El ajuste inverso minimiza una pérdida basada en las ecuaciones de dos interfaces de Rubinstein y Wolansky, [*Reconstruction of Optical Surfaces from Ray Data*](https://doi.org/10.1007/s10043-001-0281-4). La validación multicapa es una simulación adicional del proyecto. **No** se ajustan conjuntamente las capas reales de un laminado a partir de un solo índice efectivo. Los ejemplos son sintéticos; no constituyen validación de precisión en un parabrisas de producción.
+## Software, licencias y dependencias
 
-## Inicio rápido: aplicación Streamlit
+Se recomienda **Python 3.13 de 64 bits**, como en la imagen Docker. La interfaz
+funciona en un navegador. Los cálculos y archivos usan **mm**; las direcciones
+son vectores unitarios y los rayos avanzan hacia `+Z`.
 
-Desde la raíz del repositorio, en PowerShell, con Python compatible instalado:
+| Dependencia | Versión de la app | Uso | Licencia principal |
+|---|---|---|---|
+| NumPy | 2.5.4 | Arreglos y geometría | BSD y avisos de componentes |
+| SciPy | 1.18.1 | Optimización y búsqueda espacial | BSD y avisos de componentes |
+| Streamlit | 1.68.0 | Aplicación web | Apache 2.0 |
+| Plotly | 7.1.0 | Figuras interactivas y PNG | MIT |
+| Numba | 0.68.1 | Dependencia numérica del proyecto | BSD |
+| CadQuery | 2.8.0 | Importación y exportación STEP | Apache 2.0 |
+| pytest | 9.2.0 | Pruebas | MIT |
+
+`requirements.txt` delega en [app/requirements.txt](app/requirements.txt), que
+declara estas versiones e incluye soporte STEP para el servidor. Los cuadernos
+de investigación tienen dependencias adicionales en
+[notebooks/requirements.txt](notebooks/requirements.txt).
+
+**El proyecto todavía no declara una licencia propia en un archivo LICENSE.**
+La decisión corresponde a sus titulares. Las dependencias conservan sus licencias
+y avisos; consulte [software y licencias](docs/LICENCIAS.md). Esta entrega no
+otorga permisos adicionales sobre código, datos o marcas de terceros.
+
+## Instalación y ejecución
+
+Ejecute los comandos desde la raíz del repositorio. En Windows/PowerShell:
 
 ```powershell
 py -3.13 -m venv .venv
-.venv/Scripts/python.exe -m pip install -r app/requirements.txt
+.venv/Scripts/python.exe -m pip install -r requirements.txt
 .venv/Scripts/python.exe -m streamlit run app/main.py
 ```
 
-Abra la dirección que muestre Streamlit, normalmente `http://localhost:8501`. Si ya existe `.venv`, omita su creación. Para importar o exportar STEP localmente, instale además la dependencia CAD opcional:
+En Linux/macOS, con Python 3.13 disponible:
 
-```powershell
-.venv/Scripts/python.exe -m pip install -r app/requirements-cad.txt
+```bash
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m streamlit run app/main.py
 ```
 
-La reconstrucción, el STL y el análisis de capas interpoladas funcionan sin CadQuery. El arranque, los controles y el despliegue están explicados con mayor detalle en [app/README.md](app/README.md).
+Abra la dirección indicada, normalmente `http://localhost:8501`. Para detener
+el servidor use `Ctrl+C` en su terminal. No necesita activar el entorno si usa
+directamente su ejecutable como en los comandos anteriores.
 
-### Recorrido por la interfaz
+Para ejecutar la imagen con dependencias CAD y bibliotecas del sistema incluidas:
 
-1. En **1. Reconstrucción**, seleccione un ejemplo sintético, **CSV de desplazamientos** más JSON de calibración, o **RayData NPZ**. Pulse el botón de preparación correspondiente. Para comenzar sin datos propios, elija **Curvatura suave** y **Cargar ejemplo sintético**.
-2. Revise los índices, planos de medición, **dos alturas conocidas sobre un mismo rayo** y cotas de altura de cada cara. Esas referencias geométricas son entradas independientes del experimento. Pulse **Reconstruir**. Solo este botón ejecuta la optimización inversa.
-3. Examine la geometría 3D, los rayos, los diagnósticos, el mapa 2D de `g − f` y las vistas independientes de cada cara. El mapa muestra separación **en Z entre intersecciones del mismo rayo**; por lo general no es espesor normal ni distancia entre puntos con el mismo XY físico. La exageración vertical afecta solo la vista.
-4. Pulse **Preparar STL y reporte** para descargar una malla cerrada y su informe de calidad. Si CadQuery está instalado y la aproximación pasa sus comprobaciones, también puede preparar un STEP aproximado. Las paredes laterales cierran la apertura medida: **no son bordes de pieza medidos**.
-5. En **2. Validación forward**, compare los rayos calculados con las salidas medidas. Puede interpolar dos interfaces interiores entre las caras recuperadas, asignar índices a tres regiones y variar la fracción de la capa central. Con CadQuery también puede cargar caras de un STEP, registrarlas manualmente y trazarlas en el orden elegido.
+```bash
+docker build -t vidrio-optico .
+docker run --rm -p 7860:7860 vidrio-optico
+```
 
-Mover los controles de la validación reutiliza la reconstrucción guardada en la sesión. La app funciona también con un CSV cargado por el usuario: la validación forward requiere que la reconstrucción de ese CSV haya terminado satisfactoriamente.
+Abra `http://localhost:7860`. Esto requiere un motor Docker activo. Las instrucciones
+de contraseña `APP_PASSWORD`, alojamiento y configuración de servidor están en
+[operación y despliegue](docs/OPERACION.md). En Streamlit Community Cloud conserve
+`app/main.py` como entrada y `app/requirements.txt` junto a ella; esa lista incluye
+CadQuery para que STEP esté disponible también en la instancia remota.
 
-## Qué debe medir el experimento
+## Entradas
 
-Cada fila del CSV representa **un rayo identificado**, no una superficie. Se necesita conocer dónde cruza ese rayo un plano de entrada `z = h₁`, su dirección incidente y el lugar donde aparece su punto luminoso en **dos planos de observación** después del vidrio. Los dos planos pueden obtenerse moviendo una pantalla calibrada entre dos posiciones conocidas, siempre que la fuente, la muestra, el registro espacial y la correspondencia de rayos se mantengan.
+La app admite tres orígenes: **ejemplo sintético**, **CSV de desplazamientos más
+calibración JSON** o **RayData NPZ**. Se debe conservar la correspondencia del
+mismo rayo en todas las mediciones y usar una cuadrícula rectangular completa,
+de al menos `3 × 3`, sin celdas duplicadas ni números no finitos.
 
-En cada plano se compara la posición del punto **con vidrio** con la posición de referencia **sin vidrio**. El CSV guarda la diferencia en X e Y, ya convertida a mm. No son desplazamientos de la superficie ni mediciones de espesor. Una pantalla entrega una posición; las dos posiciones permiten calcular la dirección de salida. Ambas pantallas deben estar registradas en el mismo sistema cartesiano, ser paralelas al plano XY que usa este conversor y quedar después de todas las interfaces ópticas.
+### CSV de desplazamientos
 
-| Columna CSV | Significado |
+Cada fila representa un rayo. El archivo es UTF-8, separado por comas, con
+encabezado y punto decimal. Se mide la posición de cada punto luminoso con y
+sin vidrio sobre dos pantallas situadas después de toda la muestra. Las pantallas
+son planos XY a diferentes Z, registrados en el mismo marco cartesiano. Se pueden
+adquirir secuencialmente si la muestra, la fuente y el registro permanecen estables.
+
+| Columna | Significado |
 |---|---|
-| `ray_id` | Identificador único que vincula las adquisiciones del mismo rayo. |
-| `row`, `col` | Fila y columna, desde cero, de la cuadrícula de rayos incidentes. |
-| `source_x_mm`, `source_y_mm` | Posición XY del rayo en el plano de entrada `h1_mm`. |
-| `screen1_dx_mm`, `screen1_dy_mm` | Posición con vidrio menos posición sin vidrio en la primera pantalla. |
-| `screen2_dx_mm`, `screen2_dy_mm` | La misma diferencia en la segunda pantalla. |
-| `in_x`, `in_y`, `in_z` | Opcionales: dirección incidente individual; si se usan, deben estar las tres en cada fila. |
+| `ray_id` | Identificador único compartido por las dos adquisiciones. |
+| `row`, `col` | Índices de cuadrícula desde cero. X aumenta por columnas; Y por filas. |
+| `source_x_mm`, `source_y_mm` | XY donde el rayo incidente cruza el plano `h1_mm`. |
+| `screen1_dx_mm`, `screen1_dy_mm` | Posición con vidrio menos posición sin vidrio en pantalla 1. |
+| `screen2_dx_mm`, `screen2_dy_mm` | La misma diferencia en pantalla 2. |
+| `in_x`, `in_y`, `in_z` | Opcionales: dirección incidente por rayo; deben existir las tres. |
 
-El CSV es UTF-8, separado por comas, con encabezado y punto decimal. La cuadrícula debe ser rectangular, completa, creciente en X e Y y de al menos `3 × 3`; faltantes, duplicados y números no finitos se rechazan. La calibración JSON establece `schema: "ray-displacements-v1"`, `units: "mm"`, `h1_mm`, `screen1_z_mm`, `screen2_z_mm`, `n1`, `n2`, `n3` y `incident_direction` cuando no hay columnas `in_*`. También puede contener `anchors` y las cotas `f_bounds_mm`, `g_bounds_mm`.
+La app recibe posiciones ya calibradas en mm. La conversión desde píxeles,
+corrección de distorsión, alineación de pantallas e identificación de rayos se
+realizan previamente en el experimento.
 
-Este es un ejemplo **de formato** con fuente paralela a Z. Los valores de alturas de referencia y cotas deben sustituirse por la calibración independiente de la pieza que se mida:
+### Calibración JSON y referencias geométricas
 
-```json
-{
-  "schema": "ray-displacements-v1",
-  "units": "mm",
-  "h1_mm": 0.0,
-  "screen1_z_mm": 1000.0,
-  "screen2_z_mm": 1500.0,
-  "incident_direction": [0.0, 0.0, 1.0],
-  "n1": 1.0,
-  "n2": 1.52,
-  "n3": 1.0,
-  "anchors": {"ray_id": "R010_C010", "f_mm": 300.0, "g_mm": 306.38},
-  "f_bounds_mm": [100.0, 550.0],
-  "g_bounds_mm": [100.0, 565.0]
-}
-```
-
-`screen1_z_mm` pasa a ser el plano de salida `h2` de RayData. Si faltan `anchors` o las cotas en el JSON, la aplicación permite introducirlas antes del ajuste; el NPZ de mediciones tampoco las contiene. El identificador del ancla debe coincidir exactamente con un `ray_id` del CSV.
-
-Para una dirección incidente `u` y una pantalla en `zₖ`, el conversor calcula la posición sin pieza `Bₖ` y la posición medida `Qₖ`:
-
-```text
-Bₖ = fuente_xy + (zₖ − h₁) · u_xy / u_z
-Qₖ = Bₖ + desplazamientoₖ
-w_out = normalizar(Q₂x − Q₁x, Q₂y − Q₁y, z₂ − z₁)
-exit_xy = Q₁
-```
-
-Así se construye el archivo interno **RayData NPZ**. El conversor parte de coordenadas físicas calibradas: no lee imágenes de cámara, no calcula centroides, no calibra distorsión y no asocia automáticamente puntos entre pantallas. La explicación detallada del montaje, las columnas, los signos y las salidas de archivo está en [examples/displacements/README.md](examples/displacements/README.md).
-
-### Referencias necesarias además de los rayos
-
-La app pide las alturas `f_ref` y `g_ref` de la cara frontal y posterior en las intersecciones de **un mismo rayo**, más rangos plausibles `f_bounds_mm` y `g_bounds_mm`. También necesita planos y posiciones calibrados e índices de refracción conocidos. Esas alturas no se deducen automáticamente del espesor nominal ni de los rayos salientes. Por ejemplo, una lámina plana iluminada normalmente puede trasladarse en Z sin modificar sus rayos de salida: su colocación necesita una referencia externa.
-
-Las cotas de las dos caras pueden solaparse en Z en muestras curvas. En ese caso, la app mantiene `g > f` para cada rayo con [app/curved_reconstruction.py](app/curved_reconstruction.py). El script de investigación `measurements_to_rays.py --reconstruct` usa el solucionador original y requiere cotas separadas; para ejemplos curvos de escala de parabrisas use la app o `app.io_adapters.run_reconstruction`.
-
-## Entradas y salidas del cálculo
-
-| Objeto | Contenido y dimensiones |
+| Campo | Información requerida |
 |---|---|
-| CSV + JSON | Desplazamientos de dos pantallas; calibración óptica y geométrica. |
-| RayData NPZ | `x: (nx,)`, `y: (ny,)`, `w_in` y `w_out: (ny,nx,3)`, `exit_xy: (ny,nx,2)`; escalares `h1,h2,n1,n2,n3`. |
-| Reconstrucción | `f,g: (ny,nx)` son alturas en las intersecciones de rayos; `p1,p2: (ny,nx,3)` son puntos XYZ **físicos** de las dos caras. Incluye diagnósticos de ajuste, residuos, cotas y refracción. |
-| Vista de espesores | `g − f: (ny,nx)` es separación en Z por rayo incidente; no equivale necesariamente a espesor normal. |
-| STL | Triángulos de ambas caras más paredes laterales inferidas; coordenadas numéricas en mm. STL no declara sus unidades: seleccione mm al importarlo. |
-| STEP opcional | Sólido aproximado con caras spline y lados inferidos, sujeto a comprobación geométrica y diferencia de volumen frente al STL inferior a 0.5 %. |
-| Validación forward | Puntos y direcciones de salida predichos, rayos válidos, diferencias de posición en mm, diferencias angulares en mrad, mapas, OPL e índice efectivo descriptivo. |
+| `schema`, `units` | `ray-displacements-v1` y `mm`. |
+| `h1_mm` | Z del plano de posiciones incidentes. |
+| `screen1_z_mm`, `screen2_z_mm` | Z de las pantallas; `h1 < screen1 < screen2`. |
+| `incident_direction` | Dirección común si no existen columnas `in_*`; `[0,0,1]` para fuente colimada en Z. |
+| `n1`, `n2`, `n3` | Índices de entrada, vidrio representativo y salida. |
+| `anchors.ray_id` | Identificador del rayo de referencia. |
+| `anchors.f_mm`, `anchors.g_mm` | Dos alturas Z conocidas donde ese mismo rayo corta las caras. |
+| `f_bounds_mm`, `g_bounds_mm` | Límites plausibles de altura para cada cara. |
 
-Las superficies `p1/p2` se usan para exportar CAD: sus XY físicos pueden diferir de las coordenadas `x/y` que etiquetan los rayos de entrada. El informe STL comprueba propiedades de la malla, pero no certifica intersecciones globales ni tolerancias de fabricación. El STEP es una aproximación de las caras medidas y no un modelo paramétrico original del fabricante.
+Las alturas de referencia deben obtenerse independientemente y estar estrictamente
+dentro de las cotas de su cara y entre los planos de entrada y salida. La altura
+posterior de referencia debe superar la frontal. Las cotas pueden solaparse en Z
+en la app para superficies curvas. Si faltan referencias o cotas en el JSON,
+introdúzcalas en el formulario. El espesor nominal por sí solo no sustituye estas
+dos alturas de intersección de un mismo rayo.
 
-## Cómo funciona la reconstrucción
+El JSON debe corresponder a la geometría y al montaje del CSV. El ejemplo de entrega
+incluye su [calibración correcta](examples/curved_noisy/calibracion.json).
 
-Para cada rayo, el método busca dos alturas desconocidas `f(x,y)` y `g(x,y)`. Con ellas localiza los puntos físicos donde el rayo corta cada cara, calcula el segmento interior y aplica la ley de Snell en ambas interfaces. Las ecuaciones del artículo relacionan las derivadas espaciales de `f` y `g` con las pendientes exigidas por esas direcciones y por los índices conocidos.
+### Alternativa RayData NPZ
 
-El código discretiza las derivadas sobre la cuadrícula de entrada y minimiza la suma ponderada de los **cuatro residuos**: derivada en X e Y de cada una de las dos alturas menos la derivada exigida por Snell. Usa `scipy.optimize.least_squares`, fija exactamente las dos referencias de altura y respeta las cotas. Las dos superficies se ajustan conjuntamente. El ajuste no recibe la geometría verdadera de los ejemplos sintéticos. Una función objetivo pequeña o un optimizador convergente no demuestran por sí solos que la geometría física sea única o precisa.
+Contiene `x: (nx,)`, `y: (ny,)`, `w_in` y `w_out: (ny,nx,3)`,
+`exit_xy: (ny,nx,2)` y escalares `h1,h2,n1,n2,n3`. `h2` corresponde a la primera
+pantalla. Las referencias geométricas se introducen por separado en la UI.
 
-Para la validación opcional de capas, si `P₁` y `P₂` son puntos recuperados del mismo rayo y `m` es la fracción central, se forman cuatro interfaces en las fracciones `0`, `(1−m)/2`, `(1+m)/2` y `1` del segmento `P₁ → P₂`. Se traza la luz por los índices de aire/capa exterior/capa central/capa exterior/aire. Las dos caras interiores son **interpolaciones hipotéticas**; sus anchos siguen el conector entre puntos correspondientes, que puede diferir de la normal geométrica. La app compara **multicapa frente a medición**, **multicapa frente al modelo homogéneo** y **modelo homogéneo frente a medición**. La última comparación muestra el error que ya existía antes de ensayar nuevas capas.
+El conversor obtiene la dirección saliente normalizando el vector que une los
+dos puntos medidos. Una sola pantalla generalmente no determina simultáneamente
+posición y dirección. Véase [entradas y salidas](docs/ENTRADAS_SALIDAS.md).
 
-Si se proporciona un STEP con interfaces identificables, la app puede usar sus caras teseladas en lugar de las interfaces interpoladas para una comparación forward. El usuario debe revisar orden, unidades, entidades ópticas y registro espacial; el archivo CAD no identifica automáticamente materiales ni caras válidas.
+## Guía de uso y salidas
 
-## Ejemplos incluidos y ruido
+1. Seleccione el origen y pulse **Preparar CSV**, **Preparar NPZ** o **Cargar
+   ejemplo sintético**, según corresponda.
+2. Revise referencias, cotas, índices y planos en **1. Reconstrucción**. Pulse
+   **Reconstruir** para ejecutar el ajuste. `max_nfev` limita las evaluaciones.
+3. Examine los diagnósticos y las figuras. Puede girar la cámara y exportar PNG
+   desde la barra de Plotly. La vista inicial coloca entrada a la izquierda y
+   salida a la derecha. Exagerar Z o desplazar la vista de una cara no altera CAD.
+4. Pulse **Preparar STL y reporte** y descargue ambos. Con soporte CAD disponible,
+   puede usar **Preparar STEP aproximado** y descargarlo si pasa sus comprobaciones.
+5. En **2. Validación forward**, modifique fracción central e índices o seleccione
+   interfaces STEP. Los controles reutilizan la geometría ya reconstruida.
 
-Los ejemplos de [app/examples/](app/examples/) son **simulaciones ideales**, no mediciones de laboratorio. Cubren una apertura de entrada de `1500 × 1000 mm`, con **6.38 mm de separación normal en la geometría verdadera**, índices `1 / 1.52 / 1`, fuente paralela a `+Z`, plano de entrada `Z = 0 mm` y pantallas en `Z = 1000` y `1500 mm`. La app incluye curvatura suave, dos planos, lámina inclinada, curvatura cilíndrica, esferas, paraboloides, curvatura excéntrica y forma libre. Las geometrías intensas son casos de prueba, no especificaciones de parabrisas.
+| Salida | Interpretación |
+|---|---|
+| Geometría 3D y rayos | Dos caras reconstruidas y segmentos incidentes/interiores/salientes. |
+| Mapa 2D `g − f` | Separación Z entre intersecciones del mismo rayo, en mm; no necesariamente espesor normal. |
+| Vistas de cada cara | Forma frontal y posterior sobre sus propios planos de referencia visuales. |
+| Diagnósticos | Convergencia, energía, residuos de PDE/Snell, cotas y comprobaciones geométricas. |
+| `vidrio.stl` y reporte JSON | Malla cerrada en mm y comprobaciones de calidad. |
+| STEP y reporte opcionales | Aproximación spline; exige sólido válido y diferencia de volumen respecto al STL menor de 0.5 %. |
+| `mediciones.npz` | Mediciones RayData portables; no es el archivo de superficies reconstruidas. |
+| Métricas forward | RMSE y máximo de posición en mm y dirección en mrad, con conteos de rayos válidos. |
 
-Cada carpeta contiene `desplazamientos.csv`, `calibracion.json`, `ray_data.npz`, `referencias_npz.json` y `truth.json`. El CSV y el NPZ expresan el mismo experimento; `truth.json` contiene la forma conocida para comprobación y **no entra en el ajuste**. La app también permite descargar el CSV, la calibración y el NPZ de la cuadrícula seleccionada. Los archivos en [examples/displacements/](examples/displacements/) son un ejemplo de investigación más pequeño, de `30 × 30 mm`, con ruido simulado.
+El STL cierra la **apertura medida** con paredes inferidas. No mide el contorno
+real de fabricación. Seleccione mm al importarlo porque STL no guarda unidades
+estándar. La comprobación de volumen STEP no certifica distancia superficial ni
+tolerancia de fabricación. El resultado numérico interno contiene `f,g: (ny,nx)`
+y `p1,p2: (ny,nx,3)`; estos últimos son los puntos físicos usados para exportación.
 
-Puede generar una versión con ruido del [CSV de paraboloides](app/examples/paraboloids/desplazamientos.csv) mediante [app/add_displacement_noise.py](app/add_displacement_noise.py). El comando siguiente añade ruido gaussiano independiente con desviación estándar **0.001 mm (1 µm)** a cada componente de desplazamiento:
+## Ejemplo reproducible con mediciones curvas y ruido
 
-```powershell
-.venv/Scripts/python.exe -m app.add_displacement_noise app/examples/paraboloids/desplazamientos.csv desplazamientos_paraboloides_ruido.csv --sigma-mm 0.001 --seed 42
-```
+Use exclusivamente esta pareja de archivos:
 
-El script crea un archivo nuevo y conserva el original. Cargue el CSV generado con [la calibración de paraboloides](app/examples/paraboloids/calibracion.json); su campo `noise` describe los datos originales ideales, por lo que debe actualizarlo a su ruido simulado si va a archivar ambos archivos como pareja. Este ruido es ilustrativo, no una incertidumbre medida del instrumento. En el ejemplo de paraboloides, una realización de 1 µm por componente elevó el error RMS de altura reconstruida de aproximadamente `0.00009 mm` a `1.86 mm` en la cara frontal, y de `0.00007 mm` a `1.66 mm` en la posterior. Las derivadas espaciales de datos ruidosos pueden amplificar los errores. La precisión real debe evaluarse con calibración experimental, repeticiones y metrología independiente.
+- [desplazamientos_curve_noisy.csv](examples/curved_noisy/desplazamientos_curve_noisy.csv)
+- [calibracion.json](examples/curved_noisy/calibracion.json)
 
-## Uso sin la interfaz
+El CSV original se conserva sin cambios. Aunque su nombre dice “curve”, contiene
+el caso de **paraboloides**, `21 × 21` rayos sobre `1500 × 1000 mm`, con ruido
+gaussiano de `σ = 0.001 mm` por componente y semilla `42`. La geometría verdadera
+tiene separación normal de `6.38 mm`, fuente `+Z` e índices `1 / 1.52 / 1`.
 
-Para el ejemplo pequeño de conversión, reconstrucción y STL con cotas separadas:
+**No lo combine con `app/examples/calibracion.json`:** ese JSON pertenece a la
+curvatura suave ideal y tiene cotas diferentes. La pareja de entrega usa la
+calibración correspondiente a `app/examples/paraboloids/`. El historial y los
+comandos para regenerar la realización están en el [README del ejemplo](examples/curved_noisy/README.md).
 
-```powershell
-.venv/Scripts/python.exe measurements_to_rays.py examples/displacements/measurements.csv --calibration examples/displacements/calibration.json --output output/measurement_pipeline/rays.npz --reconstruct
-.venv/Scripts/python.exe reconstruction_to_stl.py output/measurement_pipeline/rays_reconstruction.npz --output output/measurement_pipeline/glass.stl
-```
+Para reproducirlo en la app:
 
-Para datos propios con cotas que se solapan, use la carga y el ajuste de [app/io_adapters.py](app/io_adapters.py), o la interfaz. En Python, `read_csv_upload(csv_bytes, json_bytes)` devuelve `(data, settings)` y `run_reconstruction(data, anchors, f_bounds, g_bounds)` devuelve `f`, `g`, `p1`, `p2` y `diagnostics`. El NPZ se puede cargar con `reconstruction.load_ray_data`.
+1. Arranque Streamlit según la instalación anterior.
+2. Elija **CSV de desplazamientos** y cargue los dos archivos de esta sección.
+3. Pulse **Preparar CSV**. Debe reconocer `21 × 21` rayos. La referencia está en
+   fila/columna `10`, con `f = 300 mm`, `g = 306.38 mm`; cotas frontales `[100,550]`
+   y posteriores `[100,565]` mm. Pantallas en Z `1000` y `1500` mm.
+4. Pulse **Reconstruir**, examine el mapa `g − f` y descargue STL y reporte.
+5. En validación deje inicialmente los tres índices interiores en `1.52` y la
+   fracción central en `1/3`. Revise la consistencia entre trazado homogéneo y
+   multicapa de índices iguales, los rayos excluidos y el error frente a medición.
+6. Cambie el índice central para estudiar la hipótesis de laminado. Esto no vuelve
+   a estimar las superficies ni identifica el material real.
 
-El cuaderno [geometria_optica.ipynb](geometria_optica.ipynb) explica el método original de dos caras, sus ecuaciones y demostraciones. [forward_multicapa_vidrio_laminado.ipynb](forward_multicapa_vidrio_laminado.ipynb) aborda el trazado de varias interfaces. [tools/build_laminated_notebook.py](tools/build_laminated_notebook.py) puede generar `laminated_glass_reconstruction.ipynb`, un cuaderno independiente con una extensión **restringida** de cuatro interfaces: una forma base ajustada y las demás caras como desplazamientos normales con espesores e índices conocidos. Ese cuaderno generado no forma parte de los archivos presentes hasta ejecutar el generador. Su función objetivo compara rayos predichos y medidos; no es la extensión directa de las PDE de dos caras del artículo.
+El ruido puede inducir errores apreciables de forma aun con convergencia. Esta
+demostración sirve para reproducir y estudiar el método, no para acreditar una
+precisión industrial. Los resultados verificados y sus tolerancias de lectura
+están en la documentación del ejemplo.
 
-Para los cuadernos use también las dependencias de [requirements.txt](requirements.txt). `tools/build_notebook.py` **sobrescribe** el cuaderno original si se ejecuta; `tools/execute_notebook.py` ejecuta el cuaderno existente.
+## Método y limitaciones
 
-## Pruebas y límites
+La reconstrucción se basa en Rubinstein y Wolansky, *Reconstruction of Optical
+Surfaces from Ray Data*, Optical Review 8, 281–283 (2001),
+[DOI: 10.1007/s10043-001-0281-4](https://doi.org/10.1007/s10043-001-0281-4).
+Se buscan conjuntamente dos campos de altura. Las direcciones incidentes,
+salientes e interiores exigen pendientes por Snell; se minimiza el desacuerdo
+con las derivadas discretas de las dos alturas mediante `least_squares`. Las
+referencias se fijan exactamente. La geometría verdadera no entra en el ajuste.
+
+La validación forward compara capas supuestas con mediciones y con el modelo
+homogéneo. También muestra el error homogéneo frente a medición, que incluye el
+error previo de reconstrucción y discretización. Las caras internas interpoladas
+siguen conectores entre puntos del mismo rayo y no garantizan espesor normal
+uniforme. El trazado STEP requiere selección, orden y registro explícitos de caras.
+
+Se presuponen caras suaves sin pliegues en su proyección XY, correspondencia de
+rayos correcta, transmisión hacia `+Z` e índices conocidos. Faltantes, dispersión,
+reflexiones múltiples y formas con voladizos quedan fuera del ajuste actual.
+No se estiman índices, incertidumbre ni capas internas desconocidas. Las derivadas
+amplifican ruido; converger no prueba unicidad ni exactitud. La referencia de
+`6.38 mm` es una condición de simulación, no un rango de aplicabilidad validado.
+
+## Pruebas, estructura y documentación
+
+Desde la raíz, en el mismo entorno:
 
 ```powershell
 .venv/Scripts/python.exe -m pytest app_tests tests -q
 ```
 
-[app_tests/](app_tests/) verifica la interfaz, importación, reconstrucción, comparación forward, exportaciones, ejemplos y despliegue. [tests/](tests/) cubre física, ecuaciones e integración de los scripts originales. Las pruebas que requieren CadQuery se omiten cuando no está instalado. Las pruebas sintéticas y de consistencia no sustituyen una validación con mediciones reales y geometría conocida de forma independiente.
+Las pruebas cubren física, reconstrucción, conversión, STL/STEP, interfaz, forward
+y arranque HTTP real. Incluyen comparaciones independientes y casos de refinamiento.
+Las pruebas CAD requieren CadQuery; el build Docker requiere su motor y no se
+deduce del arranque local. Los datos de regresión se conservan con las pruebas.
+La revisión de organización obtuvo 98 pruebas aprobadas y una aserción de tiempo
+CAD fallida, presente también en la ejecución inicial; consulte los
+[resultados y límites de verificación](docs/VERIFICACION.md).
 
-El modelo inverso presupone superficies suaves representables como altura `Z(X,Y)`, correspondencia correcta de rayos, transmisión hacia `+Z`, índices conocidos y una cuadrícula completa. Puede fallar o ser ambiguo con sobrepliegues, pérdidas de rayos, reflexiones, dispersión, datos mal registrados, errores sistemáticos, cambios de índice con la longitud de onda o geometrías fuera de las cotas. El ajuste actual no estima incertidumbres, espesores de capas reales ni índices desconocidos. El índice efectivo `1.52` es una aproximación que debe calibrarse para el material y la longitud de onda del experimento.
+```text
+app/                  Interfaz y servicios; ejemplos integrados y despliegue
+docs/                 Operación, formatos, arquitectura y licencias
+examples/curved_noisy/ Ejemplo reproducible de entrega
+examples/displacements/ Ejemplo pequeño del flujo de investigación
+notebooks/            Investigación histórica y dependencias opcionales
+tools/                Generadores y ejecutor originales
+app_tests/, tests/    Pruebas de aplicación y del núcleo
+reconstruction.py     Modelo inverso y física reutilizada
+measurements_to_rays.py Conversor de mediciones
+reconstruction_to_stl.py Exportador del flujo original
+demo.py, plots.py     Soporte reutilizado por la app y las demos
+Dockerfile            Imagen desplegable con CAD
+```
 
-## Organización y despliegue
+Los módulos conservan sus rutas e importaciones para mantener el comportamiento
+existente. `output/` contiene resultados locales regenerables y se excluye de Git.
+Las cargas/resultados de la app viven en la sesión del servidor; descargue lo que
+necesite conservar. Los archivos `.streamlit/secrets.toml` y `.env` son locales.
 
-| Ruta | Función |
-|---|---|
-| [app/](app/) | Streamlit, ejemplos de parabrisas, visualización, validación forward, CAD y exportación. |
-| [reconstruction.py](reconstruction.py) | Modelo inverso original de dos caras, ley de Snell, pérdida y solver. |
-| [measurements_to_rays.py](measurements_to_rays.py) | Conversión de CSV y JSON calibrados a RayData. |
-| [reconstruction_to_stl.py](reconstruction_to_stl.py) | Malla STL y controles de calidad del flujo de investigación. |
-| [demo.py](demo.py), [plots.py](plots.py) | Demostraciones y figuras del método original. |
-| [app/INPUTS_OUTPUTS.md](app/INPUTS_OUTPUTS.md), [app/IMPLEMENTATION.md](app/IMPLEMENTATION.md) | Contratos de datos y detalles de implementación de la aplicación. |
-| [app/README.md](app/README.md) | Guía de uso detallada, limitaciones, contraseña y despliegue. |
-
-La app puede ejecutarse con [Dockerfile](Dockerfile) y publicarse en un servicio que admita contenedores y WebSockets. La imagen incluye CadQuery. La guía de [app/README.md](app/README.md) explica Docker local, la contraseña opcional `APP_PASSWORD` y opciones de alojamiento. Antes de cargar datos de empresa en una instancia pública, configure los permisos de acceso del proveedor y evite incluir archivos o secretos reales en Git. Las cargas y resultados de la app permanecen en la sesión del servidor y se pierden al reiniciarla; descargue lo que necesite conservar.
+- [Arquitectura y cambios de organización](docs/ARQUITECTURA.md)
+- [Operación avanzada y despliegue](docs/OPERACION.md)
+- [Entradas y salidas detalladas](docs/ENTRADAS_SALIDAS.md)
+- [Implementación](docs/IMPLEMENTACION.md)
+- [Software y licencias](docs/LICENCIAS.md)
+- [Resultados de verificación](docs/VERIFICACION.md)
+- [Cuadernos de investigación](notebooks/README.md)
