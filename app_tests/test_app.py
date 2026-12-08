@@ -138,6 +138,50 @@ def test_ui_reconstructs_once_and_forward_controls_reuse_stored_result():
         assert any('Equal-index consistency' in element.value for element in app.success)
 
 
+def test_index_sweep_compares_multilayer_with_baseline():
+    """Use the noisy CSV so the baseline and measured rays differ measurably."""
+    from app.forward_engine import incident_origins, trace_stack
+    from app.layers import build_layers
+
+    example = ROOT/'examples/curved_noisy'
+    data, settings = read_csv_upload(
+        (example/'desplazamientos_curve_noisy.csv').read_bytes(),
+        (example/'calibracion.json').read_bytes())
+    app = AppTest.from_file(ROOT/'app/main.py', default_timeout=60)
+    app.session_state['input_data'] = data
+    app.session_state['input_settings'] = settings
+    app.session_state['input_label'] = 'Noisy CSV'
+    app.session_state['input_version'] = 1
+    app.run()
+    button(app, 'Reconstruct').click().run()
+    assert not app.exception
+    control(app.checkbox, 'Show middle-index sweep').check().run()
+    control(app.number_input, 'Maximum middle index').set_value(1.64).run()
+    assert not app.exception
+
+    sweep = app.dataframe[-1].value
+    np.testing.assert_allclose(sweep['Middle index'], np.linspace(1.4, 1.64, 9))
+    center = sweep.iloc[4]
+    assert center['Middle index'] == pytest.approx(1.52)
+    assert center['Position RMSE (mm)'] < 1e-8
+    assert center['Direction RMSE (mrad)'] < 1e-6
+    assert center['Valid rays'] == 441
+
+    solved = app.session_state['solved']
+    origins = incident_origins(data)
+    baseline = trace_stack([solved['p1'], solved['p2']], [data['n1'], data['n2'], data['n3']],
+                           origins, data['w_in'], data['h2'], x=data['x'], y=data['y'])
+    layers = build_layers(solved['p1'], solved['p2'], 1/3)
+    trial = trace_stack(layers['interfaces'], [data['n1'], data['n2'], 1.4, data['n2'], data['n3']],
+                        origins, data['w_in'], data['h2'], x=data['x'], y=data['y'])
+    expected = compare_exits(trial, baseline)
+    measured = compare_exits(trial, data)
+    assert sweep.iloc[0]['Position RMSE (mm)'] == pytest.approx(expected['position_rmse_mm'])
+    assert abs(sweep.iloc[0]['Position RMSE (mm)'] - measured['position_rmse_mm']) > 0.01
+    chart = json.loads(app.get('plotly_chart')[-1].proto.spec)
+    assert 'baseline' in chart['layout']['title']['text']
+
+
 def test_ui_missing_references_shows_empty_form_and_does_not_fit():
     data, _ = synthetic_example('planes', 5)
     with patch('app.io_adapters.reconstruct') as fit:

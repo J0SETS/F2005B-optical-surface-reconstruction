@@ -196,8 +196,11 @@ Los cálculos forward se almacenan en caché por geometría, datos ópticos, fra
 e índices. Mover esos controles no vuelve a ejecutar la optimización inversa.
 También se reutiliza el trazado base.
 
-El control **Mostrar barrido del índice central** compara nueve índices dentro
-del intervalo elegido; muestra RMSE de posición/dirección y rayos comparables.
+El control **Show middle-index sweep** compara el trazado multicapa con el trazado
+base de dos interfaces para nueve índices del intervalo elegido; muestra RMSE de
+posición/dirección y rayos válidos comunes. Con todos los índices internos iguales
+al índice base, la diferencia debe aproximarse a cero. El mínimo de este barrido
+entre modelos no estima por sí solo el índice real del intercalario.
 Las demás propiedades se mantienen en los valores seleccionados.
 
 ## Entrada CAD opcional

@@ -293,6 +293,7 @@ def validation_panel(solved):
         st.plotly_chart(exit_figure(stack, baseline, data, vector_scale), config=PLOT_CONFIG, width='stretch')
         st.plotly_chart(error_heatmap(measured_comparison['position_errors_mm'], data['x'], data['y']), config=PLOT_CONFIG, width='stretch')
         if st.checkbox('Show middle-index sweep'):
+            st.caption('Each multilayer trace is compared with the reconstructed two-interface baseline on their common valid rays. If all internal indices equal the baseline index, the deviation should be near zero.')
             lower, upper = st.columns(2)
             low = lower.number_input('Minimum middle index', min_value=1.0001, max_value=2.9998, value=1.4)
             high = upper.number_input('Maximum middle index', min_value=1.0002, max_value=2.9999, value=1.6)
@@ -305,11 +306,11 @@ def validation_panel(solved):
                 with st.spinner('Evaluating nine middle indices…'):
                     for index in values:
                         _, trial = multilayer_trace(p1, p2, data, m, float(index), n_outer, key)
-                        metrics = scalar_metrics(compare_exits(trial, data))
+                        metrics = scalar_metrics(compare_exits(trial, baseline))
                         records.append({'Middle index': float(index), 'Position RMSE (mm)': metrics['position_rmse_mm'],
                                         'Direction RMSE (mrad)': metrics['direction_rmse_mrad'], 'Valid rays': metrics['valid_count']})
                 fig = go.Figure(go.Scatter(x=values, y=[r['Position RMSE (mm)'] for r in records], mode='lines+markers'))
-                fig.update_layout(title='Deviation from measurements while varying the middle index',
+                fig.update_layout(title='Multilayer deviation from baseline while varying the middle index',
                                   xaxis_title='Middle index', yaxis_title='Position RMSE (mm)')
                 st.plotly_chart(fig, config=PLOT_CONFIG, width='stretch')
                 st.dataframe(records, hide_index=True)

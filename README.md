@@ -209,6 +209,8 @@ For the interpolated forward model, the two exterior points for a matched ray ar
 
 The comparisons distinguish **multilayer vs. measured**, **multilayer vs. baseline**, and **baseline vs. measured**. The last is the pre-existing reconstruction and discretization floor; it is not assumed zero. The equal-index consistency check compares the multilayer trace with the homogeneous baseline. The reported optical-path-weighted effective index describes traced optical path length; it does not reproduce all multilayer refraction by itself.
 
+The optional middle-index sweep compares each multilayer trace **against the reconstructed two-interface baseline**, using their common valid rays. Its position RMSE plot and position/direction RMSE table show how changing the assumed middle index changes the predicted exit rays. When the two outer-layer indices and middle index all equal the baseline index, the models should agree up to numerical error. A minimum of this model-to-model deviation does not estimate the actual interlayer index; use the separate comparisons against measurements to assess agreement with the experiment.
+
 For STEP validation, select the optical faces or shells, assign their order and refractive indices, and register their units, rotation and translation in the measurement frame. The app does not identify the correct materials, interfaces or registration automatically. CAD tracing uses tessellated facets and excludes invalid rays.
 
 ## Assumptions, limitations and accuracy
